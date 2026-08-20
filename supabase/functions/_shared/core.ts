@@ -19,13 +19,19 @@ function matchOrigin(origin: string | null): string | null {
 export function corsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin");
   const allowed = matchOrigin(origin);
-  return {
-    "Access-Control-Allow-Origin": allowed ?? ALLOWED_ORIGINS[0],
+  const headers: Record<string, string> = {
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-haven-internal-key, idempotency-key, x-haven-signature, x-tink-signature",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };
+  if (allowed) {
+    headers["Access-Control-Allow-Origin"] = allowed;
+  } else if (!origin) {
+    // Native apps often omit Origin. Do not reflect an unmatched browser origin.
+    headers["Access-Control-Allow-Origin"] = ALLOWED_ORIGINS[0] ?? "http://localhost:3000";
+  }
+  return headers;
 }
 
 // P2-1 FIX: Security headers

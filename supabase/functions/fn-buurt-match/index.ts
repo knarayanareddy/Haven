@@ -52,7 +52,6 @@ Deno.serve(async (req) => {
 
     // P1-15+P1-19 FIX: Validate connection_id as UUID before using
     if (!body.connection_id || typeof body.connection_id !== 'string') throw new Error('connection_id is required');
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!uuidRegex.test(body.connection_id)) throw new Error('connection_id must be a uuid');
 
     const statusMap: Record<string, string> = {

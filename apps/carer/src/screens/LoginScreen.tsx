@@ -103,7 +103,7 @@ export function LoginScreen() {
           </TouchableOpacity>
         )}
 
-        {(process.env.EXPO_PUBLIC_ENABLE_DEMO === 'true' || __DEV__) && (
+        {process.env.EXPO_PUBLIC_ENABLE_DEMO === 'true' && (
           <TouchableOpacity
             style={[styles.demoButton, loading && styles.buttonDisabled]}
             onPress={async () => {

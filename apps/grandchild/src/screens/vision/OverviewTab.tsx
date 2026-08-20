@@ -6,7 +6,6 @@ import { colors, semanticColors } from '@haven/ui/src/tokens';
 import { StatusBadge, ProgressBar } from '@haven/ui/src/visionComponents';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { havenIcons } from '@haven/ui/src/icons';
-import { MEDICATIONS, DAILY_STATUS, DEVICE_HEALTH, WEEKLY_DIGEST } from '@haven/ui/src/mockData';
 import { useAuth } from '../../auth/AuthProvider';
 
 interface OverviewTabProps {
@@ -14,6 +13,7 @@ interface OverviewTabProps {
   elderName: string;
   familyName: string;
   onSendAction: (action: string) => Promise<void> | void;
+  elderId?: string;
 }
 
 const STATUS_CONFIG = {
@@ -25,7 +25,7 @@ const STATUS_CONFIG = {
 type LiveMedStatus = { taken: number; total: number; adherence: number };
 type LiveScores = { schild: number; wellbeing: string; buurt: number };
 
-function useLiveMedStatus(): { data: LiveMedStatus | null; loading: boolean; error: string | null } {
+function useLiveMedStatus(elderId?: string): { data: LiveMedStatus | null; loading: boolean; error: string | null } {
   const { session } = useAuth();
   const [live, setLive] = useState<LiveMedStatus | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,7 +33,6 @@ function useLiveMedStatus(): { data: LiveMedStatus | null; loading: boolean; err
   useEffect(() => {
     const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
     const token = session?.access_token ?? process.env.EXPO_PUBLIC_FAMILY_ACCESS_TOKEN;
-    const elderId = process.env.EXPO_PUBLIC_ELDER_ID;
     if (!url || !token || !elderId) return;
     setLoading(true);
     setError(null);
@@ -50,11 +49,11 @@ function useLiveMedStatus(): { data: LiveMedStatus | null; loading: boolean; err
       })
       .catch(() => setError('Failed to load medication status'))
       .finally(() => setLoading(false));
-  }, [session]);
+  }, [session, elderId]);
   return { data: live, loading, error };
 }
 
-function useLiveScores(): { data: LiveScores | null; loading: boolean; error: string | null } {
+function useLiveScores(elderId?: string): { data: LiveScores | null; loading: boolean; error: string | null } {
   const { session } = useAuth();
   const [scores, setScores] = useState<LiveScores | null>(null);
   const [loading, setLoading] = useState(false);
@@ -62,7 +61,6 @@ function useLiveScores(): { data: LiveScores | null; loading: boolean; error: st
   useEffect(() => {
     const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
     const token = session?.access_token ?? process.env.EXPO_PUBLIC_FAMILY_ACCESS_TOKEN;
-    const elderId = process.env.EXPO_PUBLIC_ELDER_ID;
     if (!url || !token || !elderId) return;
     setLoading(true);
     setError(null);
@@ -86,24 +84,24 @@ function useLiveScores(): { data: LiveScores | null; loading: boolean; error: st
     })
       .catch(() => setError('Failed to load scores'))
       .finally(() => setLoading(false));
-  }, [session]);
+  }, [session, elderId]);
   return { data: scores, loading, error };
 }
 
-export function OverviewTab({ locale, elderName, familyName, onSendAction }: OverviewTabProps) {
+export function OverviewTab({ locale, elderName, familyName, onSendAction, elderId }: OverviewTabProps) {
   const nl = locale.startsWith('nl');
   const [actionSent, setActionSent] = useState<string | null>(null);
   const [actionSending, setActionSending] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const sc = STATUS_CONFIG[DAILY_STATUS.status as keyof typeof STATUS_CONFIG];
-
-  const { data: liveMeds, loading: medsLoading, error: medsError } = useLiveMedStatus();
-  const { data: liveScores, loading: scoresLoading, error: scoresError } = useLiveScores();
+  const { data: liveMeds, loading: medsLoading, error: medsError } = useLiveMedStatus(elderId);
+  const { data: liveScores, loading: scoresLoading, error: scoresError } = useLiveScores(elderId);
   const isLoading = medsLoading || scoresLoading;
   const fetchError = medsError ?? scoresError;
-  const medicsTaken = liveMeds?.taken ?? MEDICATIONS.reduce((a, m) => a + m.taken.filter(Boolean).length, 0);
-  const medicsTotal = liveMeds?.total ?? MEDICATIONS.reduce((a, m) => a + m.taken.length, 0);
+  const medicsTaken = liveMeds?.taken ?? 0;
+  const medicsTotal = liveMeds?.total ?? 0;
   const adherence = liveMeds?.adherence ?? (medicsTotal > 0 ? Math.round((medicsTaken / medicsTotal) * 100) : 0);
+  const statusKey = (liveScores && liveScores.schild < 60) ? 'red' : (adherence < 80 && medicsTotal > 0) ? 'amber' : 'green';
+  const sc = STATUS_CONFIG[statusKey];
 
   async function handleAction(action: string) {
     setActionSending(action);
@@ -124,9 +122,9 @@ export function OverviewTab({ locale, elderName, familyName, onSendAction }: Ove
     }
   }
 
-  const schildScore = liveScores?.schild ?? 82;
-  const wellbeingVal = liveScores?.wellbeing ?? '4.1/5';
-  const buurtCount = liveScores?.buurt ?? 3;
+  const schildScore = liveScores?.schild ?? 100;
+  const wellbeingVal = liveScores?.wellbeing ?? '—';
+  const buurtCount = liveScores?.buurt ?? 0;
   const schildSub = schildScore >= 80
     ? (nl ? 'Geen actieve dreigingen' : 'No active scam threats')
     : (nl ? 'Recente meldingen gedetecteerd' : 'Recent threats detected');
@@ -168,9 +166,10 @@ export function OverviewTab({ locale, elderName, familyName, onSendAction }: Ove
                 {nl ? 'Dagstatus' : 'Daily Status'}: {nl ? sc.label_nl : sc.label_en}
               </Text>
             </View>
-            <Text style={{ fontSize: 14, color: sc.text, fontWeight: '600', fontFamily: 'Nunito-SemiBold' }}>{DAILY_STATUS.summary}</Text>
-            <Text style={{ fontSize: 12, color: sc.text, opacity: 0.8 }}>{nl ? 'Waarom' : 'Why'}: {DAILY_STATUS.why}</Text>
-            <Text style={{ fontSize: 12, color: sc.text, opacity: 0.8 }}>{nl ? 'Wat nu' : 'What next'}: {DAILY_STATUS.whatNext}</Text>
+            <Text style={{ fontSize: 14, color: sc.text, fontWeight: '600', fontFamily: 'Nunito-SemiBold' }}>
+              {nl ? `${adherence}% medicatie bevestigd vandaag.` : `${adherence}% medication confirmed today.`}
+            </Text>
+            <Text style={{ fontSize: 12, color: sc.text, opacity: 0.8 }}>{nl ? 'Schild' : 'Shield'}: {schildScore}</Text>
           </View>
           <MaterialCommunityIcons name="circle" size={28} color={sc.dot} />
         </View>
@@ -197,10 +196,10 @@ export function OverviewTab({ locale, elderName, familyName, onSendAction }: Ove
           <Text style={{ fontSize: 15, fontWeight: '900', fontFamily: 'Nunito-Black', color: colors.ink }}>{nl ? 'Vertrouwenssignaal' : 'Trust Signal'}</Text>
         </View>
         {[
-          { label: nl ? 'Apparaat laatst gezien' : 'Device last seen', value: `${Math.floor((Date.now() - DEVICE_HEALTH.lastSeen.getTime()) / 60000)} min ${nl ? 'geleden' : 'ago'}`, color: '#059669' },
-          { label: nl ? 'Batterij' : 'Battery', value: `${DEVICE_HEALTH.batteryLevel}%`, color: DEVICE_HEALTH.batteryLevel > 30 ? '#059669' : semanticColors.danger },
-          { label: nl ? 'Netwerk' : 'Network', value: DEVICE_HEALTH.networkStatus, color: '#059669' },
-          { label: nl ? 'App versie' : 'App version', value: DEVICE_HEALTH.appVersion, color: colors.ink },
+          { label: nl ? 'Apparaat laatst gezien' : 'Device last seen', value: '—', color: '#059669' },
+          { label: nl ? 'Batterij' : 'Battery', value: '—', color: '#059669' },
+          { label: nl ? 'Netwerk' : 'Network', value: '—', color: '#059669' },
+          { label: nl ? 'App versie' : 'App version', value: '1.2.1', color: colors.ink },
         ].map((row) => (
           <View key={row.label} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontSize: 13, color: colors.graphite, fontWeight: '600', fontFamily: 'Nunito-SemiBold' }}>{row.label}</Text>
@@ -210,9 +209,7 @@ export function OverviewTab({ locale, elderName, familyName, onSendAction }: Ove
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Text style={{ fontSize: 13, color: colors.graphite, fontWeight: '600', fontFamily: 'Nunito-SemiBold' }}>{nl ? 'Machtigingen' : 'Permissions'}</Text>
           <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            {DEVICE_HEALTH.permissionsGranted.map((p) => (
-              <StatusBadge key={p} status="green" label={p} />
-            ))}
+            <StatusBadge status="green" label={nl ? 'sessie actief' : 'session active'} />
           </View>
         </View>
       </View>
@@ -255,14 +252,14 @@ export function OverviewTab({ locale, elderName, familyName, onSendAction }: Ove
       <View style={{ borderRadius: 18, padding: 16, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.mist, gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <MaterialCommunityIcons name="chart-bar" size={16} color={colors.ink} />
-          <Text style={{ fontSize: 15, fontWeight: '900', fontFamily: 'Nunito-Black', color: colors.ink }}>{nl ? 'Weekoverzicht' : 'Weekly Digest'} — {WEEKLY_DIGEST.period}</Text>
+          <Text style={{ fontSize: 15, fontWeight: '900', fontFamily: 'Nunito-Black', color: colors.ink }}>{nl ? 'Weekoverzicht' : 'Weekly Digest'}</Text>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {[
-            { label: nl ? 'Oplichting dreigingen' : 'Scam threats', value: WEEKLY_DIGEST.scamEvents.toString(), icon: havenIcons.shield, color: '#059669' },
-            { label: nl ? 'Med. naleving' : 'Med adherence', value: `${WEEKLY_DIGEST.medicationAdherence}%`, icon: havenIcons.pills, color: '#2563EB' },
-            { label: nl ? 'Familie interacties' : 'Family interactions', value: WEEKLY_DIGEST.familyInteractions.toString(), icon: havenIcons.chat, color: '#7C3AED' },
-            { label: nl ? 'Zorgbezoeken' : 'Carer visits', value: WEEKLY_DIGEST.carerVisits.toString(), icon: havenIcons.stethoscope, color: '#E11D48' },
+            { label: nl ? 'Schild score' : 'Shield score', value: String(schildScore), icon: havenIcons.shield, color: '#059669' },
+            { label: nl ? 'Med. naleving' : 'Med adherence', value: `${adherence}%`, icon: havenIcons.pills, color: '#2563EB' },
+            { label: nl ? 'Welzijn' : 'Wellbeing', value: wellbeingVal, icon: havenIcons.chat, color: '#7C3AED' },
+            { label: nl ? 'Buurt' : 'Neighbourhood', value: String(buurtCount), icon: havenIcons.stethoscope, color: '#E11D48' },
           ].map((item) => (
             <View key={item.label} style={{ width: '47%', backgroundColor: colors.mist, borderRadius: 14, padding: 10 }}>
               <MaterialCommunityIcons name={item.icon as any} size={16} color={item.color} />

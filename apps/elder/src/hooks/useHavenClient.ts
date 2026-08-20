@@ -8,6 +8,10 @@ export function useHavenClient(): HavenClient | null {
 
   return useMemo(() => {
     if (!session || !supabaseUrl) return null;
-    return new HavenClient({ supabaseUrl, accessToken: session.access_token });
+    return new HavenClient({
+      supabaseUrl,
+      accessToken: session.access_token,
+      supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+    });
   }, [session?.access_token, supabaseUrl]);
 }

@@ -77,6 +77,7 @@ const protectedFns = {
   'fn-bereavement-support': ['getJwtUserId'],
   'fn-skill-exchange': ['getJwtUserId', 'assertSelf'],
   'fn-legacy-vault': ['getJwtUserId', 'assertSelf', 'userClient'],
+  'fn-vapi-session': ['getJwtUserId', 'assertSelf'],
 };
 
 for (const [fn, markers] of Object.entries(protectedFns)) {
@@ -85,7 +86,7 @@ for (const [fn, markers] of Object.entries(protectedFns)) {
 }
 
 const config = readFileSync(new URL('../../supabase/config.toml', import.meta.url), 'utf8');
-for (const fn of ['fn-companion-memory', 'fn-right-to-erasure', 'fn-data-export', 'fn-audit-query', 'fn-storage-signed-url', 'fn-location-ingest', 'fn-family-message-send', 'fn-feature-flags', 'fn-screen-data', 'fn-push-token-register', 'fn-health-log', 'fn-consent-update', 'fn-grandchild-message-send', 'fn-document-analyse', 'fn-medication-ocr', 'fn-voice-pipeline', 'fn-device-session', 'fn-notification-preferences', 'fn-life-story-process', 'fn-driving-event', 'fn-browser-shield', 'fn-call-reputation', 'fn-buurt-discover', 'fn-buurt-match', 'fn-buurt-optout', 'fn-care-plan', 'fn-care-visit-log', 'fn-incident-report', 'fn-telehealth-transport', 'fn-wearable-event', 'fn-bereavement-support', 'fn-skill-exchange', 'fn-legacy-vault']) {
+for (const fn of ['fn-companion-memory', 'fn-right-to-erasure', 'fn-data-export', 'fn-audit-query', 'fn-storage-signed-url', 'fn-location-ingest', 'fn-family-message-send', 'fn-feature-flags', 'fn-screen-data', 'fn-push-token-register', 'fn-health-log', 'fn-consent-update', 'fn-grandchild-message-send', 'fn-document-analyse', 'fn-medication-ocr', 'fn-voice-pipeline', 'fn-device-session', 'fn-notification-preferences', 'fn-life-story-process', 'fn-driving-event', 'fn-browser-shield', 'fn-call-reputation', 'fn-buurt-discover', 'fn-buurt-match', 'fn-buurt-optout', 'fn-care-plan', 'fn-care-visit-log', 'fn-incident-report', 'fn-telehealth-transport', 'fn-wearable-event', 'fn-bereavement-support', 'fn-skill-exchange', 'fn-legacy-vault', 'fn-vapi-session']) {
   assert.ok(config.includes(`[functions.${fn}]\nverify_jwt = true`), `${fn} should require JWT verification`);
 }
 

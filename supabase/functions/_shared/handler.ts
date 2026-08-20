@@ -2,6 +2,18 @@ import { corsHeaders, json, readJsonBody, recordMetric, safeErrorMessage } from 
 import { rateLimit } from "../_shared/ratelimit.ts";
 import { captureException } from "../_shared/sentry.ts";
 
+function statusFromError(e: unknown): number {
+  if (e && typeof e === "object" && "status" in e && typeof (e as { status: unknown }).status === "number") {
+    return (e as { status: number }).status;
+  }
+  const msg = e instanceof Error ? e.message : String(e);
+  if (msg.includes("429") || msg.startsWith("Rate limit")) return 429;
+  if (msg.includes("401") || msg.includes("Invalid bearer") || msg.includes("Missing bearer") || msg.includes("Authentication failed")) return 401;
+  if (msg.includes("403") || msg.includes("not allowed") || msg.startsWith("Caller") || msg.startsWith("No active") || msg.includes("Forbidden")) return 403;
+  if (msg.includes("422") || msg.includes("BSN")) return 422;
+  return 400;
+}
+
 /**
  * P0-1+P0-3+P0-4 FIX: Standardised secure handler wrapper for all Edge Functions.
  * Automatically provides:
@@ -29,7 +41,11 @@ export function havenHandler(
     } catch (e) {
       await captureException(e, { fn: fnName });
       await recordMetric(fnName, started, "error");
-      return json({ error: safeErrorMessage(e) }, 400, req);
+      const status = statusFromError(e);
+      const headers: Record<string, string> = {};
+      const retryAfter = (e as { retryAfterSeconds?: number }).retryAfterSeconds;
+      if (retryAfter) headers["Retry-After"] = String(retryAfter);
+      return json({ error: safeErrorMessage(e) }, status, req, headers);
     }
   });
 }

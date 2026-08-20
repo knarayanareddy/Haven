@@ -7,8 +7,6 @@ import { StatusBadge } from '@haven/ui/src/visionComponents';
 import { useAuth } from '../../auth/AuthProvider';
 import { useCarerClient } from '../../hooks/useCarerClient';
 import { enqueueOffline } from '../../services/offlineQueue';
-// DEMO: mock care visits — fallback when not authenticated
-import { CARE_VISITS } from '@haven/ui/src/mockData';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 
 interface VisitLog {
@@ -23,7 +21,7 @@ interface VisitLog {
   follow_up_required: boolean;
 }
 
-export function VisitsTab({ locale }: { locale: string }) {
+export function VisitsTab({ locale, elderId }: { locale: string; elderId?: string }) {
   const nl = locale.startsWith('nl');
   const { session } = useAuth();
   const carerClient = useCarerClient();
@@ -35,7 +33,6 @@ export function VisitsTab({ locale }: { locale: string }) {
   useEffect(() => {
     if (!session) return;
     const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-    const elderId = process.env.EXPO_PUBLIC_CARER_ELDER_IDS?.split(',')[0];
     if (!url || !elderId) return;
 
     fetch(`${url}/rest/v1/carer_visit_logs?elder_id=eq.${elderId}&order=visit_date.desc&limit=20`, {
@@ -49,10 +46,13 @@ export function VisitsTab({ locale }: { locale: string }) {
         if (Array.isArray(rows)) setVisits(rows);
       })
       .catch(() => {});
-  }, [session]);
+  }, [session, elderId]);
 
   async function handleAddVisit() {
-    const elderId = process.env.EXPO_PUBLIC_CARER_ELDER_IDS?.split(',')[0] ?? '00000000-0000-0000-0000-000000000001';
+    if (!elderId) {
+      Alert.alert('HAVEN', nl ? 'Geen cliënt toegewezen.' : 'No client assigned.');
+      return;
+    }
     const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 
     if (!session || !supabaseUrl) {
@@ -174,23 +174,9 @@ export function VisitsTab({ locale }: { locale: string }) {
         </View>
       )}
 
-      {CARE_VISITS.map((visit) => (
-        <View key={visit.id} style={{ borderRadius: 18, padding: 16, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.mist, gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Text style={{ fontSize: 28 }}>{visit.carerAvatar}</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 15, fontWeight: '900', fontFamily: 'Nunito-Black', color: colors.ink }}>{visit.carer}</Text>
-              <Text style={{ fontSize: 12, color: colors.pewter, fontWeight: '700', fontFamily: 'Nunito-Bold' }}>
-                {visit.date instanceof Date ? visit.date.toLocaleDateString('nl-NL') : String(visit.date)} · {visit.duration}
-              </Text>
-            </View>
-            <StatusBadge status="green" label={visit.status} />
-          </View>
-          <View style={{ backgroundColor: colors.mist, borderRadius: 14, padding: 10 }}>
-            <Text style={{ fontSize: 13, color: colors.graphite, fontWeight: '600', fontFamily: 'Nunito-SemiBold' }}>{visit.notes}</Text>
-          </View>
-        </View>
-      ))}
+      <Text style={{ fontSize: 14, color: colors.graphite, fontWeight: '700', fontFamily: 'Nunito-Bold' }}>
+        {nl ? 'Nog geen bezoeken. Registreer het eerste bezoek hierboven.' : 'No visits yet. Register the first visit above.'}
+      </Text>
     </ScrollView>
   );
 }

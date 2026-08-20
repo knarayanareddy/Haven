@@ -6,8 +6,6 @@ import { colors, semanticColors } from '@haven/ui/src/tokens';
 import { StatusBadge, ProgressBar } from '@haven/ui/src/visionComponents';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useAuth } from '../../auth/AuthProvider';
-// DEMO: mock medications/tasks — fallback when not authenticated
-import { MEDICATIONS, TODAY_TASKS } from '@haven/ui/src/mockData';
 
 interface LiveMedication {
   id: string;
@@ -30,9 +28,10 @@ interface VandaagTabProps {
   offlineCount: number;
   onCompleteVisit: () => void;
   locale: string;
+  elderId?: string;
 }
 
-export function VandaagTab({ elderName, isOnline, offlineCount, onCompleteVisit, locale }: VandaagTabProps) {
+export function VandaagTab({ elderName, isOnline, offlineCount, onCompleteVisit, locale, elderId }: VandaagTabProps) {
   const nl = locale.startsWith('nl');
   const { session } = useAuth();
   const [liveMeds, setLiveMeds] = useState<LiveMedication[] | null>(null);
@@ -44,7 +43,6 @@ export function VandaagTab({ elderName, isOnline, offlineCount, onCompleteVisit,
   useEffect(() => {
     if (!session) return;
     const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-    const elderId = process.env.EXPO_PUBLIC_CARER_ELDER_IDS?.split(',')[0];
     if (!url || !elderId) return;
     const headers = {
       authorization: `Bearer ${session.access_token}`,
@@ -87,10 +85,10 @@ export function VandaagTab({ elderName, isOnline, offlineCount, onCompleteVisit,
     ])
       .catch(() => setFetchError(nl ? 'Gegevens laden mislukt.' : 'Failed to load data.'))
       .finally(() => setLoading(false));
-  }, [session]);
+  }, [session, elderId]);
 
-  const medications = liveMeds ?? MEDICATIONS;
-  const tasks = liveTasks ?? TODAY_TASKS;
+  const medications = liveMeds ?? [];
+  const tasks = liveTasks ?? [];
   const doneTasks = tasks.filter((t) => t.done).length;
   const totalTasks = tasks.length;
 

@@ -1,12 +1,10 @@
 // ─── Vision BuurtScreen ───
 import React, { useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { colors, typeScale, touch } from '@haven/ui/src/tokens';
 
-import { SubTabBar, ProgressBar } from '@haven/ui/src/visionComponents';
-// DEMO: mock neighbourhood data — acceptable fixture (requires real user base)
-import { BUURT_MATCHES, COMMUNITY_EVENTS } from '@haven/ui/src/mockData';
+import { SubTabBar } from '@haven/ui/src/visionComponents';
 import type { ScreenContext } from '../../renderer/ScreenRenderer';
 
 export function renderVisionBuurt(ctx: ScreenContext): React.ReactNode {
@@ -33,10 +31,20 @@ function VisionBuurtInner({ ctx }: { ctx: ScreenContext }) {
 
             {locale === 'nl-NL' ? 'Ontmoet buren in uw buurt die dezelfde interesses hebben. Uw privacy is altijd beschermd.' : 'Meet neighbours nearby who share your interests. Your privacy is always protected.'}
           </Text>
+          <TextInput
+            value={pc4}
+            onChangeText={setPc4}
+            keyboardType="number-pad"
+            maxLength={4}
+            placeholder={locale === 'nl-NL' ? 'PC4, bijv. 1017' : 'PC4, e.g. 1017'}
+            placeholderTextColor={colors.pewter}
+            accessibilityLabel={locale === 'nl-NL' ? 'Postcode PC4' : 'Postcode PC4'}
+            style={{ borderRadius: 16, padding: 14, backgroundColor: colors.linen, borderWidth: 1, borderColor: colors.mist, fontSize: typeScale.caption, color: colors.ink, minHeight: touch.minimum }}
+          />
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel={locale === 'nl-NL' ? 'Activeer buurtverbinder' : 'Activate neighbourhood'}
-            onPress={() => ctx.onPrimaryAction('OPT_IN_BUURT')}
+            onPress={() => ctx.onPrimaryAction(`OPT_IN_BUURT:${pc4.trim()}`)}
             style={{ backgroundColor: colors.sage, borderRadius: 16, paddingVertical: 14, alignItems: 'center', marginTop: 8, minHeight: touch.minimum }}
           >
             <Text style={{ color: '#fff', fontSize: typeScale.caption, fontWeight: '900', fontFamily: 'Nunito-Black' }}>
@@ -68,7 +76,12 @@ function VisionBuurtInner({ ctx }: { ctx: ScreenContext }) {
 
       {activeTab === 'neighbours' && (
         <View style={{ gap: 10 }}>
-          {BUURT_MATCHES.map((match) => (
+          {(ctx.buurtMatches ?? []).length === 0 && (
+            <Text style={{ fontSize: typeScale.caption, color: colors.graphite, fontWeight: '700', fontFamily: 'Nunito-Bold' }}>
+              {locale === 'nl-NL' ? 'Nog geen buurtverbindingen. Tik op Maak contact om een privé verzoek te sturen.' : 'No neighbourhood connections yet. Tap Connect to send a private request.'}
+            </Text>
+          )}
+          {(ctx.buurtMatches ?? []).map((match) => (
             <View key={match.id} style={{
               borderRadius: 18, padding: 16, backgroundColor: colors.paper,
               borderWidth: 1, borderColor: colors.mist, gap: 8,
@@ -80,11 +93,11 @@ function VisionBuurtInner({ ctx }: { ctx: ScreenContext }) {
                   </View>
                   <View>
                     <Text style={{ fontSize: 18, fontWeight: '900', fontFamily: 'Nunito-Black', color: colors.ink }}>{match.alias}</Text>
-                    <Text style={{ fontSize: 18, color: colors.pewter, fontWeight: '700', fontFamily: 'Nunito-Bold' }}>{match.distance} · {match.lastActive}</Text>
+                    <Text style={{ fontSize: 18, color: colors.pewter, fontWeight: '700', fontFamily: 'Nunito-Bold' }}>{locale === 'nl-NL' ? 'Privé tot dubbele bevestiging' : 'Private until double opt-in'}</Text>
                   </View>
                 </View>
                 <View style={{ backgroundColor: colors.sagePale, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 }}>
-                  <Text style={{ fontSize: 18, fontWeight: '900', fontFamily: 'Nunito-Black', color: colors.sage }}>{match.matchScore}%</Text>
+                  <Text style={{ fontSize: 18, fontWeight: '900', fontFamily: 'Nunito-Black', color: colors.sage }}>{match.nearbyCount}</Text>
                 </View>
               </View>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -94,8 +107,7 @@ function VisionBuurtInner({ ctx }: { ctx: ScreenContext }) {
                   </View>
                 ))}
               </View>
-              {match.available && (
-                <TouchableOpacity
+              <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel={locale === 'nl-NL' ? `Maak contact met ${match.alias}` : `Connect with ${match.alias}`}
                   onPress={() => ctx.onPrimaryAction(`BUURT_CONNECT:${match.id}`)}
@@ -104,8 +116,7 @@ function VisionBuurtInner({ ctx }: { ctx: ScreenContext }) {
                   <Text style={{ color: '#fff', fontWeight: '900', fontFamily: 'Nunito-Black', fontSize: typeScale.caption }}>
                     {locale === 'nl-NL' ? 'Maak contact' : 'Connect'}
                   </Text>
-                </TouchableOpacity>
-              )}
+                  </TouchableOpacity>
             </View>
           ))}
         </View>

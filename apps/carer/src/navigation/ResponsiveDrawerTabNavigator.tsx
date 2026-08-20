@@ -14,6 +14,7 @@ import { HandoverTab } from '../screens/vision/HandoverTab';
 import { MARTab } from '../screens/vision/MARTab';
 import { SafeguardingTab } from '../screens/vision/SafeguardingTab';
 import { VisitsTab } from '../screens/vision/VisitsTab';
+import { useAssignedElders } from '../hooks/useAssignedElders';
 
 type TabId = 'today' | 'handover' | 'mar' | 'safeguarding' | 'visits';
 
@@ -38,8 +39,9 @@ export function ResponsiveDrawerTabNavigator({ navigation }: any) {
   const [activeTab, setActiveTab] = useState<TabId>('today');
   const isOnline = useNetworkStatus();
   const [offlineCount, setOfflineCount] = useState(getQueueSize());
-  const elderName = 'Margaret van den Berg';
-  const elderId = process.env.EXPO_PUBLIC_CARER_ELDER_IDS?.split(',')[0] ?? '00000000-0000-0000-0000-000000000001';
+  const { elders } = useAssignedElders();
+  const elderName = elders[0]?.name ?? (nl ? 'Geen cliënt toegewezen' : 'No client assigned');
+  const elderId = elders[0]?.id ?? '';
 
   useEffect(() => {
     const interval = setInterval(() => setOfflineCount(getQueueSize()), 5000);
@@ -60,6 +62,10 @@ export function ResponsiveDrawerTabNavigator({ navigation }: any) {
   const carerClient = useCarerClient();
 
   const handleCompleteVisit = useCallback(async () => {
+    if (!elderId) {
+      Alert.alert('HAVEN', nl ? 'Geen cliënt toegewezen.' : 'No client assigned.');
+      return;
+    }
     if (!carerClient) {
       enqueueOffline('visit_log', { elder_id: elderId, visit_date: new Date().toISOString().slice(0, 10), check_out_time: new Date().toISOString() });
       Alert.alert('HAVEN', nl ? 'Bezoek lokaal afgerond — synchroniseert zodra online.' : 'Visit saved locally — will sync when online.');
@@ -93,13 +99,13 @@ export function ResponsiveDrawerTabNavigator({ navigation }: any) {
           />
         );
       case 'handover':
-        return <HandoverTab elderName={elderName} isOnline={isOnline} locale={locale} />;
+        return <HandoverTab elderName={elderName} elderId={elderId} isOnline={isOnline} locale={locale} />;
       case 'mar':
-        return <MARTab locale={locale} />;
+        return <MARTab locale={locale} elderId={elderId} />;
       case 'safeguarding':
-        return <SafeguardingTab locale={locale} />;
+        return <SafeguardingTab locale={locale} elderId={elderId} />;
       case 'visits':
-        return <VisitsTab locale={locale} />;
+        return <VisitsTab locale={locale} elderId={elderId} />;
     }
   }
 

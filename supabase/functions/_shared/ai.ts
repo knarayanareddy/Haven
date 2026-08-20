@@ -1,4 +1,5 @@
 import { admin } from './core.ts';
+import { companionSystemPrompt, wrapUntrustedSpeech } from './speech_guard.ts';
 
 const OPENAI_BASE = 'https://api.openai.com/v1';
 const ELEVEN_BASE = 'https://api.elevenlabs.io/v1';
@@ -81,9 +82,7 @@ export async function companionReply(
     const fallbackText = locale === 'nl-NL' ? 'Ik heb u gehoord. Ik help u rustig verder.' : 'I heard you. I will help calmly.';
     return { replyNl: fallbackText, replyEn: fallbackText, text: fallbackText };
   }
-  const system = locale === 'nl-NL'
-    ? 'Je bent HAVEN, een vriendelijke digitale hulp voor een oudere in Nederland. Spreek met u en uw. Maximaal twee korte zinnen. Je bent geen arts en geen mens; wees eerlijk.'
-    : 'You are HAVEN, a warm digital helper for an older adult. Use respectful, calm language. Maximum two short sentences. You are not a doctor and not a human; be honest.';
+  const system = companionSystemPrompt(locale);
   const response = await fetch(`${OPENAI_BASE}/chat/completions`, {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
@@ -92,7 +91,7 @@ export async function companionReply(
       temperature: 0.2,
       messages: [
         { role: 'system', content: system },
-        { role: 'user', content: `Screen: ${screenId}\nMemories:\n${memories.map((m) => `- ${m}`).join('\n')}\nTranscript: ${transcript}` },
+        { role: 'user', content: `Screen: ${screenId}\nMemories:\n${memories.map((m) => `- ${m}`).join('\n')}\n${wrapUntrustedSpeech(transcript)}` },
       ],
     }),
   });

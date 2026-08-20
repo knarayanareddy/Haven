@@ -9,8 +9,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { colors, typeScale, touch } from '@haven/ui/src/tokens';
 
 import { pillarGradients } from '@haven/ui/src/visionColors';
-// DEMO: mock voice memory — acceptable fixture (VAPI handles real conversations)
-import { VOICE_MEMORY } from '@haven/ui/src/mockData';
 import { useAuth } from '../../auth/AuthProvider';
 import { useHavenClient } from '../../hooks/useHavenClient';
 import { startVoiceRecording } from '../../services/voiceRecorder';
@@ -62,7 +60,7 @@ function VisionStemInner({ ctx }: { ctx: ScreenContext }) {
       locale: locale as 'en-GB' | 'nl-NL',
       elderId,
       supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL!,
-      
+      accessToken: session.access_token,
     };
   }, [elderId, session, locale]);
 
@@ -72,7 +70,7 @@ function VisionStemInner({ ctx }: { ctx: ScreenContext }) {
   const [isListening, setIsListening] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [conversation, setConversation] = useState<ConversationEntry[]>(
-    VOICE_MEMORY.map((m) => ({ id: m.id, query: m.query, response: m.response, timestamp: m.timestamp }))
+    (ctx.companionMemories ?? []).map((m) => ({ id: m.id, query: m.query, response: m.response, timestamp: m.timestamp }))
   );
   const recordingRef = useRef<ActiveVoiceRecording | null>(null);
 

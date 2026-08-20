@@ -8,7 +8,6 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { colors, typeScale, touch } from '@haven/ui/src/tokens';
 
 import { ProgressBar } from '@haven/ui/src/visionComponents';
-import { MEDICATIONS } from '@haven/ui/src/mockData';
 import { useAuth } from '../../auth/AuthProvider';
 import { useHavenClient } from '../../hooks/useHavenClient';
 import { enqueueOfflineAction } from '../../services/sqliteOfflineQueue';
@@ -32,15 +31,6 @@ function sessionUserId(session: { access_token?: string } | null): string | null
     const [, payload] = token.split('.');
     return JSON.parse(atob(payload))?.sub ?? null;
   } catch { return null; }
-}
-
-function mockMeds(): MedItem[] {
-  return MEDICATIONS.map((m) => ({
-    id: m.id, name: m.name, dose: m.dose,
-    descriptionNl: m.purpose, descriptionEn: m.purpose,
-    time: m.times[0], status: (m.taken[0] ? 'taken' : 'planned') as 'taken' | 'planned' | 'snoozed',
-    stock: m.stock,
-  }));
 }
 
 export function renderVisionPills(ctx: ScreenContext): React.ReactNode {
@@ -205,6 +195,14 @@ function VisionPillsInner({ ctx }: { ctx: ScreenContext }) {
         </View>
         <ProgressBar progress={progress} color={colors.sage} height={10} />
       </View>
+
+      {meds.length === 0 && (
+        <View style={{ borderRadius: 22, padding: 20, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.mist }}>
+          <Text style={{ fontSize: 18, fontWeight: '800', fontFamily: 'Nunito-Bold', color: colors.graphite }}>
+            {locale === 'nl-NL' ? 'Nog geen medicijnen. Voeg er een toe of scan de doos.' : 'No medications yet. Add one or scan the box.'}
+          </Text>
+        </View>
+      )}
 
       {/* Medication cards */}
       {meds.map((med) => {

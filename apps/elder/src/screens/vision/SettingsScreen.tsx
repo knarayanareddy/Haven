@@ -5,8 +5,6 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { colors, typeScale, touch } from '@haven/ui/src/tokens';
 
 import { ConsentToggle } from '@haven/ui/src/visionComponents';
-// DEMO: mock consent/device — consent toggles should read/write live consent_records
-import { CONSENT_SETTINGS, FAMILIAR_VOICE_STATUS, DEVICE_HEALTH } from '@haven/ui/src/mockData';
 import type { ScreenContext } from '../../renderer/ScreenRenderer';
 
 export function renderVisionSettings(ctx: ScreenContext): React.ReactNode {
@@ -15,9 +13,17 @@ export function renderVisionSettings(ctx: ScreenContext): React.ReactNode {
 
 function VisionSettingsInner({ ctx }: { ctx: ScreenContext }) {
   const { locale } = ctx;
-  const [consent, setConsent] = useState(CONSENT_SETTINGS);
+  const liveConsent = ctx.consent ?? {
+    medicationView: false,
+    locationView: false,
+    companionMemory: false,
+    buurtIdentity: false,
+    weeklyDigest: false,
+    voiceRecording: false,
+  };
+  const [consent, setConsent] = useState(liveConsent);
 
-  function toggleConsent(key: keyof typeof CONSENT_SETTINGS) {
+  function toggleConsent(key: keyof typeof liveConsent) {
     setConsent((prev) => ({ ...prev, [key]: !prev[key] }));
     ctx.onPrimaryAction(`CONSENT_TOGGLE:${key}`);
   }
@@ -103,7 +109,7 @@ function VisionSettingsInner({ ctx }: { ctx: ScreenContext }) {
             ? 'Laat HAVEN klinken als een vertrouwd familielid. Neem 5 zinnen op.'
             : 'Make HAVEN sound like a trusted family member. Record 5 sentences.'}
         </Text>
-        {FAMILIAR_VOICE_STATUS.recorded ? (
+        {ctx.familiarVoiceReady ? (
           <View style={{ backgroundColor: colors.sagePale, borderRadius: 14, padding: 10 }}>
             <Text style={{ fontSize: typeScale.caption, fontWeight: '800', fontFamily: 'Nunito-Bold', color: colors.sage }}>
 

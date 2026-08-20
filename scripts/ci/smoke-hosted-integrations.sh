@@ -73,4 +73,9 @@ else
     -d '{"ids":[]}' >/dev/null
 fi
 
+if [ -n "${HAVEN_TEST_FAMILY_JWT:-}" ] && [ -n "${HAVEN_TEST_UNRELATED_JWT:-}" ]; then
+  export HAVEN_LIVE_RLS=1
+fi
+node tests/integration/negative-authz.test.mjs
+
 echo "hosted integration smoke checks passed"

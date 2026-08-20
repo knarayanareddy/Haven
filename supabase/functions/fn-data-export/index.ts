@@ -13,7 +13,7 @@ Deno.serve(async (req: Request) => {
     const userId = await getJwtUserId(req);
     const db = userClient(req);
     await assertSelfOrVerifiedGuardian(db, userId, String(body.elder_id));
-    const { data, error } = await db.rpc("export_elder_data", { p_elder_id: userId });
+    const { data, error } = await db.rpc("export_elder_data", { p_elder_id: String(body.elder_id) });
     if (error) throw error;
 
     await admin().from("audit_log").insert({

@@ -7,8 +7,7 @@ import React, { useRef, useState } from 'react';
 import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { colors, semanticColors } from '@haven/ui/src/tokens';
-// DEMO: mock familiar voice status — acceptable fixture (recording UI is standalone)
-import { FAMILIAR_VOICE_STATUS } from '@haven/ui/src/mockData';
+import { useAuth } from '../../auth/AuthProvider';
 
 interface VoiceTabProps {
   locale: string;
@@ -47,8 +46,20 @@ async function startVoiceRecording(): Promise<RecordingHandle> {
   };
 }
 
+const SAMPLE_SENTENCES_NL = [
+  'Goedemorgen, hoe voelt u zich vandaag?',
+  'Vergeet uw ochtendmedicijnen niet, ze liggen op de keukentafel.',
+  'Ik denk aan u. U bent veilig en geliefd.',
+];
+const SAMPLE_SENTENCES_EN = [
+  'Good morning, how are you feeling today?',
+  'Do not forget your morning medications, they are on the kitchen table.',
+  'I am thinking of you. You are loved and safe.',
+];
+
 export function VoiceTab({ locale }: VoiceTabProps) {
   const nl = locale.startsWith('nl');
+  const { session } = useAuth();
   const [recording, setRecording] = useState(false);
   const [recorded, setRecorded] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -58,8 +69,8 @@ export function VoiceTab({ locale }: VoiceTabProps) {
   const recordingRef = useRef<RecordingHandle | null>(null);
 
   const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  const accessToken = process.env.EXPO_PUBLIC_FAMILY_ACCESS_TOKEN;
-  const elderId = process.env.EXPO_PUBLIC_ELDER_ID ?? '00000000-0000-0000-0000-000000000001';
+  const accessToken = session?.access_token ?? process.env.EXPO_PUBLIC_FAMILY_ACCESS_TOKEN;
+  const elderId = process.env.EXPO_PUBLIC_ELDER_ID;
 
   async function handleRecord() {
     if (recording && recordingRef.current) {

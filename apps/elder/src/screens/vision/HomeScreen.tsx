@@ -1,13 +1,4 @@
 // ─── Vision HomeScreen ───
-// TODO(agent-1): Replace with vision-rich UI from havenUIvision/src/components/elder/HomeScreen.tsx
-// Features to implement:
-//   - Status bar (green/amber/red) with pulse dot
-//   - Check-in card (blue gradient) with MoodPicker
-//   - 2x2 gradient feature cards (Pills, Today, Shield, Family) with badge counts
-//   - Secondary nav row (Buurt, Kompas, Stem, Wacht)
-//   - "Are you OK?" button
-//   - Personalized greeting with time-of-day
-
 import React from 'react';
 import { Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';

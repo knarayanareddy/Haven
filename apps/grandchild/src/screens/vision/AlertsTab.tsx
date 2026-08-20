@@ -5,8 +5,6 @@ import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { colors } from '@haven/ui/src/tokens';
 import { StatusBadge } from '@haven/ui/src/visionComponents';
-// DEMO: mock scam events — fallback when not authenticated
-import { SCAM_EVENTS } from '@haven/ui/src/mockData';
 
 interface LiveAlert {
   id: string;
@@ -22,16 +20,16 @@ interface LiveAlert {
 interface AlertsTabProps {
   locale: string;
   session?: { access_token: string } | null;
+  elderId?: string;
 }
 
-export function AlertsTab({ locale, session }: AlertsTabProps) {
+export function AlertsTab({ locale, session, elderId }: AlertsTabProps) {
   const nl = locale.startsWith('nl');
   const [liveAlerts, setLiveAlerts] = useState<LiveAlert[] | null>(null);
 
   useEffect(() => {
     if (!session) return;
     const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-    const elderId = process.env.EXPO_PUBLIC_ELDER_ID;
     if (!url || !elderId) return;
 
     const headers = {
@@ -45,7 +43,7 @@ export function AlertsTab({ locale, session }: AlertsTabProps) {
         if (Array.isArray(rows) && rows.length > 0) setLiveAlerts(rows);
       })
       .catch(() => {});
-  }, [session]);
+  }, [session, elderId]);
 
   function renderAlertCard(event: { id: string; title: string; description: string; type: string; riskLevel: string; riskScore: number; resolved: boolean }) {
     const isRed = event.riskLevel === 'red';

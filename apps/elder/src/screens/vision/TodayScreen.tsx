@@ -5,8 +5,6 @@ import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { colors, typeScale, touch } from '@haven/ui/src/tokens';
 import { ProgressBar } from '@haven/ui/src/visionComponents';
-// DEMO: mock vitals — acceptable fixture (requires wearable integration for live data)
-import { VITALS } from '@haven/ui/src/mockData';
 import type { ScreenContext } from '../../renderer/ScreenRenderer';
 
 export function renderVisionToday(ctx: ScreenContext): React.ReactNode {
@@ -87,19 +85,22 @@ export function renderVisionToday(ctx: ScreenContext): React.ReactNode {
         {locale === 'nl-NL' ? 'Vitale waarden' : 'Vitals'}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {VITALS.map((vital) => (
+        {(ctx.vitals ?? []).length === 0 && (
+          <Text style={{ fontSize: typeScale.caption, color: colors.graphite, fontWeight: '700', fontFamily: 'Nunito-Bold' }}>
+            {locale === 'nl-NL' ? 'Nog geen vitale waarden ontvangen.' : 'No vitals received yet.'}
+          </Text>
+        )}
+        {(ctx.vitals ?? []).map((vital) => (
           <View key={vital.label} style={{
             flex: 1, minWidth: '45%',
             borderRadius: 18, padding: 16,
             backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.mist,
             gap: 4,
           }}>
-            <Text style={{ fontSize: 20 }}>{vital.emoji}</Text>
             <Text style={{ fontSize: 22, fontWeight: '900', fontFamily: 'Nunito-Black', color: colors.ink }}>{vital.value}</Text>
             <Text style={{ fontSize: typeScale.caption, fontWeight: '700', fontFamily: 'Nunito-Bold', color: colors.pewter }}>{vital.label}</Text>
             <Text style={{ fontSize: typeScale.caption, fontWeight: '700', fontFamily: 'Nunito-Bold', color: vital.status === 'low' ? colors.amber : colors.sage }}>
-
-              {vital.trend === 'up' ? '↑' : vital.trend === 'down' ? '↓' : '→'} {vital.unit}
+              {vital.unit}
             </Text>
           </View>
         ))}

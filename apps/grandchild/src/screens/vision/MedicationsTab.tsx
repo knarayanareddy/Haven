@@ -4,17 +4,17 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { colors, semanticColors } from '@haven/ui/src/tokens';
 import { StatusBadge, ProgressBar } from '@haven/ui/src/visionComponents';
-import { MEDICATIONS } from '@haven/ui/src/mockData';
 import { useAuth } from '../../auth/AuthProvider';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 
 interface MedicationsTabProps {
   locale: string;
+  elderId?: string;
 }
 
 type LiveMed = { id: string; name: string; dose: string; times: string[]; taken: boolean[]; color: string; purpose: string; prescriber: string; nextRefill: string; stock: number };
 
-function useLiveMedications(): { meds: LiveMed[] | null; loading: boolean; error: string | null; refetch: () => void } {
+function useLiveMedications(elderId?: string): { meds: LiveMed[] | null; loading: boolean; error: string | null; refetch: () => void } {
   const { session } = useAuth();
   const [live, setLive] = useState<LiveMed[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -24,7 +24,6 @@ function useLiveMedications(): { meds: LiveMed[] | null; loading: boolean; error
   useEffect(() => {
     const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
     const token = session?.access_token ?? process.env.EXPO_PUBLIC_FAMILY_ACCESS_TOKEN;
-    const elderId = process.env.EXPO_PUBLIC_ELDER_ID;
     if (!url || !token || !elderId) return;
     setLoading(true);
     setError(null);
@@ -47,16 +46,16 @@ function useLiveMedications(): { meds: LiveMed[] | null; loading: boolean; error
       })
       .catch(() => setError('Failed to load medications'))
       .finally(() => setLoading(false));
-  }, [session, trigger]);
+  }, [session, trigger, elderId]);
 
   return { meds: live, loading, error, refetch: () => setTrigger((t) => t + 1) };
 }
 
-export function MedicationsTab({ locale }: MedicationsTabProps) {
+export function MedicationsTab({ locale, elderId }: MedicationsTabProps) {
   const nl = locale.startsWith('nl');
   const { session } = useAuth();
-  const { meds: liveMeds, loading: medsLoading, error: medsError, refetch } = useLiveMedications();
-  const meds = liveMeds ?? MEDICATIONS;
+  const { meds: liveMeds, loading: medsLoading, error: medsError, refetch } = useLiveMedications(elderId);
+  const meds = liveMeds ?? [];
   const medicsTaken = meds.reduce((a, m) => a + m.taken.filter(Boolean).length, 0);
   const medicsTotal = meds.reduce((a, m) => a + m.taken.length, 0);
   const adherence = medicsTotal > 0 ? Math.round((medicsTaken / medicsTotal) * 100) : 0;
@@ -74,8 +73,6 @@ export function MedicationsTab({ locale }: MedicationsTabProps) {
     }
     const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
     const token = session?.access_token ?? process.env.EXPO_PUBLIC_FAMILY_ACCESS_TOKEN;
-    const elderId = process.env.EXPO_PUBLIC_ELDER_ID;
-
     if (!url || !token || !elderId) {
       Alert.alert('HAVEN', nl ? 'Niet verbonden — log eerst in.' : 'Not connected — please log in first.');
       return;

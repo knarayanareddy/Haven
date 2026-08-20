@@ -9,6 +9,7 @@ import { enqueueOffline } from '../../services/offlineQueue';
 
 interface HandoverTabProps {
   elderName: string;
+  elderId?: string;
   isOnline: boolean;
   locale: string;
 }
@@ -52,7 +53,10 @@ export function HandoverTab({ elderName, isOnline, locale }: HandoverTabProps) {
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSave() {
-    const elderId = process.env.EXPO_PUBLIC_CARER_ELDER_IDS?.split(',')[0] ?? '00000000-0000-0000-0000-000000000001';
+    if (!elderId) {
+      Alert.alert('HAVEN', nl ? 'Geen cliënt toegewezen.' : 'No client assigned.');
+      return;
+    }
 
     // Offline path: queue for later sync
     if (!isOnline || !session) {

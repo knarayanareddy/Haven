@@ -1,24 +1,20 @@
 // ─── Vision Carer: Veiligheid (Safeguarding) Tab ───
 import React, { useState } from 'react';
 import { Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { colors, semanticColors } from '@haven/ui/src/tokens';
-import { StatusBadge } from '@haven/ui/src/visionComponents';
 import { useAuth } from '../../auth/AuthProvider';
 import { useCarerClient } from '../../hooks/useCarerClient';
 import { enqueueOffline } from '../../services/offlineQueue';
-// DEMO: mock safeguarding — acceptable visual fixture for hackathon
-import { SAFEGUARDING_ITEMS } from '@haven/ui/src/mockData';
 
 const MELDCODE_STEPS = [
-  { step: 1, title: 'In kaart brengen', desc: 'Signalen en feiten vastleggen', done: true },
-  { step: 2, title: 'Collegiale consultatie', desc: 'Overleg met collega of leidinggevende', done: true },
+  { step: 1, title: 'In kaart brengen', desc: 'Signalen en feiten vastleggen', done: false },
+  { step: 2, title: 'Collegiale consultatie', desc: 'Overleg met collega of leidinggevende', done: false },
   { step: 3, title: 'Gesprek met cliënt', desc: 'Situatie bespreken met cliënt', done: false },
   { step: 4, title: 'Weeg de situatie', desc: 'Is melden bij Veilig Thuis nodig?', done: false },
   { step: 5, title: 'Beslissing', desc: 'Melden of hulp organiseren', done: false },
 ];
 
-export function SafeguardingTab({ locale }: { locale: string }) {
+export function SafeguardingTab({ locale, elderId }: { locale: string; elderId?: string }) {
   const nl = locale.startsWith('nl');
   const { session } = useAuth();
   const carerClient = useCarerClient();
@@ -32,7 +28,10 @@ export function SafeguardingTab({ locale }: { locale: string }) {
       Alert.alert('HAVEN', nl ? 'Voer een beschrijving in.' : 'Please enter a description.');
       return;
     }
-    const elderId = process.env.EXPO_PUBLIC_CARER_ELDER_IDS?.split(',')[0] ?? '00000000-0000-0000-0000-000000000001';
+    if (!elderId) {
+      Alert.alert('HAVEN', nl ? 'Geen cliënt toegewezen.' : 'No client assigned.');
+      return;
+    }
     const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
     setSubmitting(true);
     try {
@@ -64,34 +63,7 @@ export function SafeguardingTab({ locale }: { locale: string }) {
         </Text>
       </View>
 
-      {/* Safeguarding items */}
-      {SAFEGUARDING_ITEMS.map((item) => (
-        <View
-          key={item.id}
-          style={{
-            borderRadius: 18, padding: 16, backgroundColor: colors.paper,
-            borderWidth: 1, borderColor: item.status === 'resolved' ? '#BBF7D0' : semanticColors.warningBorder,
-            gap: 8,
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-            <MaterialCommunityIcons name={item.status === 'resolved' ? 'check-circle' : 'alert-outline'} size={18} color={item.status === 'resolved' ? colors.sage : colors.amber} />
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: 'Nunito-Bold', color: colors.ink }}>{item.title}</Text>
-              <Text style={{ fontSize: 13, color: colors.graphite, fontWeight: '600', fontFamily: 'Nunito-SemiBold' }}>{item.description}</Text>
-              <StatusBadge
-                status={item.status === 'resolved' ? 'green' : 'amber'}
-                label={item.status}
-              />
-            </View>
-          </View>
-          {item.resolution && (
-            <View style={{ backgroundColor: semanticColors.successBg, borderRadius: 12, padding: 10 }}>
-              <Text style={{ fontSize: 12, color: semanticColors.successText, fontWeight: '700', fontFamily: 'Nunito-Bold' }}>✓ {item.resolution}</Text>
-            </View>
-          )}
-        </View>
-      ))}
+      {/* Meldcode is the live workflow; incident history is loaded after submit via fn-incident-report */}
 
       {/* Meldcode steps */}
       <View style={{ borderRadius: 18, padding: 16, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.mist, gap: 10 }}>

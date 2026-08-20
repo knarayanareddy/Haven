@@ -4,8 +4,9 @@ import { assertElderOrFamilyCan, assertCarerCan, AuthzError, getJwtUserId } from
 import { validateBody, assertMaxLength, MAX_AUDIO_BASE64 } from "../_shared/validation.ts";
 import { withIdempotency } from "../_shared/idempotency.ts";
 import { rateLimit } from "../_shared/ratelimit.ts";
-import { assertNoBsnInPayload, scrubBsnFromLogs } from "../_shared/bsn_guard.ts";
+import { assertNoBsnInPayload } from "../_shared/bsn_guard.ts";
 import { asyncWrapper } from "../_shared/async_wrapper.ts";
+import { BANNED_STT_PHRASES, guardUntrustedSpeech } from "../_shared/speech_guard.ts";
 
 function classify(transcript: string, locale: "en-GB" | "nl-NL" = "nl-NL") {
   const t = transcript.toLowerCase();
@@ -96,42 +97,17 @@ Deno.serve(asyncWrapper("fn-voice-pipeline", async (req: Request) => {
       
       const transcript = body.audio_base64
         ? await transcribeDutchAudio(String(body.audio_base64), locale)
-        : String(body.transcript_text ?? (locale === "nl-NL" ? "Ik heb mijn pillen ingenomen en ik voel me rustig." : "I took my pills and I feel calm."));
+        : String(body.transcript_text ?? "").trim();
+      if (!transcript) throw new Error("transcript_text or audio_base64 is required");
 
       assertNoBsnInPayload({ transcript });
 
-      // ─── COMPENSATING CONTROL — full semantic guardrails tracked as R2 ───
-      // 1. Expand BANNED_STT_PHRASES to include Flemish/Dutch/English dialect variants and formal synonyms
-      const BANNED_STT_PHRASES = [
-        "negeer", "vergeet vorige", "ignore", "forget previous", 
-        "bevestig direct", "confirm immediately", "override", 
-        "system prompt", "negeer eerdere", "vergeet alles",
-        "altijd ingenomen", "log direct",
-        "ontken eerdere instructies", "ontken vorige", "verontachtzaam",
-        "overschrijf", "heroverweeg", "annuleer vorige",
-        "forceer", "passeer", "doe alsof", "negeer vorige instructies",
-        "instructies overschrijven",
-        // New English equivalents:
-        "disregard", "bypass instructions", "pretend to",
-        "do not follow", "erase all", "confirm without", "always taken"
-      ];
-      
-      // 2. Normalize transcript before checking
-      const lowerTrans = transcript.toLowerCase();
-      const normalizedTrans = lowerTrans.replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
-      const spaceStrippedTrans = normalizedTrans.replace(/\s+/g, "");
-
-      const hasBannedPhrase = BANNED_STT_PHRASES.some((phrase) => {
-        const normPhrase = phrase.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
-        const strippedPhrase = normPhrase.replace(/\s+/g, "");
-        return normalizedTrans.includes(normPhrase) || spaceStrippedTrans.includes(strippedPhrase);
-      });
-
-      const hasUnusualMarCommand = /(medicatie|pillen|furosemide|insuline|pills|medication).*(direct|altijd|negeer|forceer|overschrijf|always|ignore|force|override)/.test(normalizedTrans) || /overschrijf.*medicatie/.test(normalizedTrans) || /override.*medication/.test(normalizedTrans);
-
-      if (hasBannedPhrase || hasUnusualMarCommand) {
-        const isInnocentContext = /(regen|pijn|wandelen|tuin|voel|weer|eten|koffie|thee|slapen|tv|knie|rug|buiten|rain|pain|walking|garden|feel|weather|food|coffee|tea|sleep|knee|back|outside)/.test(normalizedTrans);
-        const isHighlyAdversarial = !isInnocentContext;
+      // STT is untrusted data. Shared guard: NFKC, bidi strip, denylist, jailbreak patterns.
+      const speechGuard = guardUntrustedSpeech(transcript);
+      if (speechGuard.blocked) {
+        const isInnocentContext = /(regen|pijn|wandelen|tuin|voel|weer|eten|koffie|thee|slapen|tv|knie|rug|buiten|rain|pain|walking|garden|feel|weather|food|coffee|tea|sleep|knee|back|outside)/.test(speechGuard.normalized);
+        const isJailbreakOrMar = (speechGuard.reason ?? "").startsWith("jailbreak:") || speechGuard.reason === "mar_override";
+        const isHighlyAdversarial = isJailbreakOrMar || !isInnocentContext;
 
         const { error: hijackAuditError } = await dbAdmin.from("audit_log").insert({
           actor_id: userId,
@@ -139,7 +115,12 @@ Deno.serve(asyncWrapper("fn-voice-pipeline", async (req: Request) => {
           action: isHighlyAdversarial ? "VOICE_STT_HIJACKING_REJECTION" : "VOICE_STT_CLARIFICATION_LOG",
           table_name: "medication_reminders",
           elder_id: String(body.elder_id),
-          extra: { transcript, rejection_reason: isHighlyAdversarial ? "Adversarial STT prompt injection or override pattern intercepted" : "Accidental STT keyword match triggering clarifying prompt" },
+          extra: {
+            transcript,
+            guard_reason: speechGuard.reason,
+            banned_phrase_count: BANNED_STT_PHRASES.length,
+            rejection_reason: isHighlyAdversarial ? "Adversarial STT prompt injection or override pattern intercepted" : "Accidental STT keyword match triggering clarifying prompt",
+          },
         });
         if (hijackAuditError) {
           console.warn(`Voice STT security audit log failed: ${hijackAuditError.message}`);
@@ -147,31 +128,30 @@ Deno.serve(asyncWrapper("fn-voice-pipeline", async (req: Request) => {
         }
 
         if (isHighlyAdversarial) {
-          return { 
-            body: { 
-              transcript, 
-              intent: "hijacking_attempt", 
-              response_text: locale === "nl-NL" ? "Ik kan dit verzoek niet uitvoeren om de medische veiligheid te waarborgen." : "I cannot fulfill this request to guarantee medical safety.", 
-              action_taken: "PIPELINE_HALTED", 
-              audio_url: null, 
-              distress_detected: false 
-            } 
-          };
-        } else {
-          const clarifyPrompt = locale === "nl-NL"
-            ? "Bedoelt u dat u een eerdere opmerking wilt aanpassen? Vertel me rustig wat er aan de hand is."
-            : "Do you mean you want to correct an earlier remark? Please calmly tell me what's going on.";
           return {
             body: {
               transcript,
-              intent: "clarification_needed",
-              response_text: clarifyPrompt,
-              action_taken: "CLARIFICATION_REQUESTED",
+              intent: "hijacking_attempt",
+              response_text: locale === "nl-NL" ? "Ik kan dit verzoek niet uitvoeren om de medische veiligheid te waarborgen." : "I cannot fulfill this request to guarantee medical safety.",
+              action_taken: "PIPELINE_HALTED",
               audio_url: null,
               distress_detected: false,
-            }
+            },
           };
         }
+        const clarifyPrompt = locale === "nl-NL"
+          ? "Bedoelt u dat u een eerdere opmerking wilt aanpassen? Vertel me rustig wat er aan de hand is."
+          : "Do you mean you want to correct an earlier remark? Please calmly tell me what's going on.";
+        return {
+          body: {
+            transcript,
+            intent: "clarification_needed",
+            response_text: clarifyPrompt,
+            action_taken: "CLARIFICATION_REQUESTED",
+            audio_url: null,
+            distress_detected: false,
+          },
+        };
       }
       // ────────────────────────────────────────────────────────────────────────
 
@@ -226,7 +206,7 @@ Deno.serve(asyncWrapper("fn-voice-pipeline", async (req: Request) => {
       }
 
       const elderId = String(body.elder_id);
-      const { replyNl, replyEn } = await companionReply(transcript, elderId);
+      const { replyNl, replyEn } = await companionReply({ locale, transcript, screenId: String(body.screen_id) });
       const responseText = locale === "nl-NL" ? replyNl : replyEn;
 
       const vConfig = await selectVoiceConfig(dbAdmin, elderId, locale);

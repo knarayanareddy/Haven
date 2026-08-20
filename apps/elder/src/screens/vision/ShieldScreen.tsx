@@ -2,12 +2,11 @@
 // Translates havenUIvision/src/components/elder/ShieldScreen.tsx to React Native
 
 import React, { useState } from 'react';
-import { Modal, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, typeScale, touch } from '@haven/ui/src/tokens';
 import { pillarGradients } from '@haven/ui/src/visionColors';
-import { StatusBadge, SubTabBar } from '@haven/ui/src/visionComponents';
-import { SCAM_EVENTS } from '@haven/ui/src/mockData';
+import { StatusBadge } from '@haven/ui/src/visionComponents';
 import type { ScreenContext } from '../../renderer/ScreenRenderer';
 
 const COACHING_TIPS = [
@@ -24,13 +23,20 @@ export function renderVisionShield(ctx: ScreenContext): React.ReactNode {
 
 function VisionShieldInner({ ctx }: { ctx: ScreenContext }) {
   const { locale, scamEvents: ctxEvents } = ctx;
-  const events = ctxEvents.length > 0
-    ? ctxEvents.map((e) => ({ ...e, riskLevel: e.level === 'rood' || e.level === 'zwart' ? 'red' as const : e.level === 'amber' ? 'amber' as const : 'green' as const, resolved: e.notified, riskScore: e.score, description: e.explanation, title: e.channel, type: e.channel }))
-    : SCAM_EVENTS;
+  const events = ctxEvents.map((e) => ({
+    ...e,
+    riskLevel: e.level === 'rood' || e.level === 'zwart' ? 'red' as const : e.level === 'amber' ? 'amber' as const : 'green' as const,
+    resolved: e.notified,
+    riskScore: e.score,
+    description: e.explanation,
+    title: e.channel,
+    type: e.channel,
+  }));
 
-  const totalScore = events.length > 0 ? Math.round(100 - events.reduce((sum, e) => sum + (100 - e.riskScore), 0) / events.length) : 90;
+  const totalScore = events.length > 0 ? Math.round(100 - events.reduce((sum, e) => sum + (100 - e.riskScore), 0) / events.length) : 100;
   const [showCoaching, setShowCoaching] = useState(false);
   const [coachingIdx, setCoachingIdx] = useState(0);
+  const [prompt, setPrompt] = useState('');
   const activeEvents = events.filter((e) => !e.resolved);
   const resolvedEvents = events.filter((e) => e.resolved);
 
@@ -50,12 +56,24 @@ function VisionShieldInner({ ctx }: { ctx: ScreenContext }) {
         </Text>
       </LinearGradient>
 
+      <TextInput
+        value={prompt}
+        onChangeText={setPrompt}
+        placeholder={locale === 'nl-NL' ? 'Beschrijf het telefoontje of bericht…' : 'Describe the call or message…'}
+        placeholderTextColor={colors.pewter}
+        accessibilityLabel={locale === 'nl-NL' ? 'Beschrijving voor coaching' : 'Description for coaching'}
+        style={{ borderRadius: 16, padding: 14, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.mist, fontSize: typeScale.caption, color: colors.ink, minHeight: touch.minimum }}
+      />
+
       {/* Is this real? + Coaching */}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel={locale === 'nl-NL' ? 'Is dit echt?' : 'Is this real?'}
-          onPress={() => ctx.onPrimaryAction('IS_THIS_REAL')}
+          onPress={() => {
+            ctx.onPrimaryAction(prompt.trim() ? `IS_THIS_REAL:${prompt.trim()}` : 'IS_THIS_REAL');
+            setPrompt('');
+          }}
           style={{ flex: 1, backgroundColor: colors.slate, borderRadius: 16, paddingVertical: 14, alignItems: 'center', minHeight: touch.minimum }}
         >
           <Text style={{ color: '#fff', fontSize: typeScale.caption, fontWeight: '900', fontFamily: 'Nunito-Black' }}>

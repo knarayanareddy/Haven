@@ -7,7 +7,9 @@ import { AlertList, AlertRow } from '../../components/AlertList';
 import { DailyStatusPill } from '../../components/DailyStatusPill';
 import { TrustSignalPanel } from '../../components/TrustSignalPanel';
 import { CallButton } from '../../components/CallButton';
+import { FamilyActions } from '../../components/FamilyActions';
 import { familyDashboardSummary } from '../../services/dashboard';
+import { familyRest, getFamilySession, resolveElderId } from '../../lib/familySession';
 import type { ReminderStatus } from '@haven/contracts/src/haven';
 
 type DashboardData = {
@@ -26,17 +28,23 @@ type DashboardData = {
 };
 
 async function loadDashboard(): Promise<{ data: DashboardData | null; error: string | null; accessToken: string | null; supabaseUrl: string | null }> {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? null;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const accessToken = process.env.HAVEN_FAMILY_ACCESS_TOKEN ?? null;
-  const elderId = process.env.HAVEN_FAMILY_ELDER_ID ?? null;
-
-  if (!supabaseUrl || !accessToken || !elderId) {
-    return { data: null, error: 'Family dashboard requires NEXT_PUBLIC_SUPABASE_URL, HAVEN_FAMILY_ELDER_ID, and HAVEN_FAMILY_ACCESS_TOKEN.', accessToken, supabaseUrl };
+  const { session, error: sessionError } = await getFamilySession();
+  if (!session) {
+    return { data: null, error: sessionError, accessToken: null, supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? null };
   }
 
   try {
-    const summary = await familyDashboardSummary({ supabaseUrl, supabaseAnonKey, accessToken }, elderId) as {
+    const elderId = await resolveElderId(session);
+    if (!elderId) {
+      return { data: null, error: 'No consented elder relationship found for this family session.', accessToken: session.accessToken, supabaseUrl: session.supabaseUrl };
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const summary = await familyDashboardSummary({
+      supabaseUrl: session.supabaseUrl,
+      supabaseAnonKey: session.supabaseAnonKey ?? undefined,
+      accessToken: session.accessToken,
+    }, elderId).catch(() => ({})) as {
       elder_id?: string;
       medications_today?: number;
       medications_taken_today?: number;
@@ -45,20 +53,29 @@ async function loadDashboard(): Promise<{ data: DashboardData | null; error: str
       last_location_event_at?: string | null;
     };
 
-    const medsTotal = Number(summary.medications_today ?? 0);
-    const medsTaken = Number(summary.medications_taken_today ?? 0);
+    const [reminders, alerts, visits, devices, profiles] = await Promise.all([
+      familyRest<Array<Record<string, unknown>>>(session, `medication_reminders?elder_id=eq.${elderId}&scheduled_time=gte.${today}T00:00:00&select=id,medication_id,elder_id,scheduled_time,status,snooze_count,confirmed_at&order=scheduled_time.asc`).catch(() => []),
+      familyRest<Array<Record<string, unknown>>>(session, `scam_events?elder_id=eq.${elderId}&select=id,alert_level,explanation_nl,channel,created_at,score_composite,elder_dismissed&order=created_at.desc&limit=8`).catch(() => []),
+      familyRest<Array<Record<string, unknown>>>(session, `carer_visit_logs?elder_id=eq.${elderId}&select=visit_date,observations_nl,carer_id&order=visit_date.desc&limit=5`).catch(() => []),
+      familyRest<Array<Record<string, unknown>>>(session, `device_sessions?profile_id=eq.${elderId}&select=profile_id,last_seen_at,battery_pct,network_type,location_permission,microphone_permission&order=last_seen_at.desc&limit=3`).catch(() => []),
+      familyRest<Array<{ preferred_name?: string; full_name?: string }>>(session, `profiles?id=eq.${elderId}&select=preferred_name,full_name`).catch(() => []),
+    ]);
+
+    const medsTotal = Number(summary.medications_today ?? reminders.length);
+    const medsTaken = Number(summary.medications_taken_today ?? reminders.filter((r) => String(r.status).includes('ingenomen')).length);
     const unreadMessages = Number(summary.unread_messages ?? 0);
-    const severeAlerts = Number(summary.recent_rood_or_zwart_alerts ?? 0);
+    const severeAlerts = Number(summary.recent_rood_or_zwart_alerts ?? alerts.filter((a) => a.alert_level === 'rood' || a.alert_level === 'zwart').length);
     const medsPct = medsTotal > 0 ? Math.round((medsTaken / medsTotal) * 100) : 100;
     const status = severeAlerts > 0 ? 'red' : medsTotal > medsTaken ? 'amber' : 'green';
+    const elderName = profiles[0]?.preferred_name ?? profiles[0]?.full_name ?? session.elderName;
 
     return {
-      accessToken,
-      supabaseUrl,
+      accessToken: session.accessToken,
+      supabaseUrl: session.supabaseUrl,
       error: null,
       data: {
-        elderId: summary.elder_id ?? elderId,
-        elderName: process.env.HAVEN_FAMILY_ELDER_NAME ?? 'Elder',
+        elderId,
+        elderName,
         dailyStatus: {
           status,
           reasons: [
@@ -72,34 +89,59 @@ async function loadDashboard(): Promise<{ data: DashboardData | null; error: str
           { label: 'Veiligheid', level: severeAlerts > 0 ? 'red' : 'green', detail: `${severeAlerts} rood/zwart in 7 dagen` },
           { label: 'Familie', level: unreadMessages > 0 ? 'amber' : 'green', detail: `${unreadMessages} ongelezen bericht(en)` },
         ],
-        medications: [],
-        alerts: [],
+        medications: reminders.map((r) => ({
+          id: String(r.id),
+          medication_id: String(r.medication_id),
+          elder_id: elderId,
+          scheduled_time: String(r.scheduled_time),
+          status: r.status as ReminderStatus,
+          snooze_count: Number(r.snooze_count ?? 0),
+          confirmed_at: r.confirmed_at ? String(r.confirmed_at) : null,
+          medication_name_nl: String(r.medication_id),
+        })),
+        alerts: alerts.map((a) => ({
+          id: String(a.id),
+          level: (['amber', 'rood', 'zwart'].includes(String(a.alert_level)) ? String(a.alert_level) : 'none') as AlertRow['level'],
+          channel: String(a.channel ?? 'onbekend'),
+          score: Number(a.score_composite ?? 0),
+          explanation_nl: String(a.explanation_nl ?? ''),
+          explanation_en: '',
+          created_at: String(a.created_at ?? new Date().toISOString()),
+          family_notified: true,
+        })),
         buurt: { nearbyCount: 0, tags: [], walkBuddyCount: 0 },
-        visits: [],
+        visits: visits.map((v) => ({
+          date: String(v.visit_date ?? ''),
+          carer: 'Verzorger',
+          note: String(v.observations_nl ?? ''),
+        })),
         weeklyDigest: {
           week: new Intl.DateTimeFormat('nl-NL', { dateStyle: 'medium' }).format(new Date()),
-          scamEvents: severeAlerts,
-          amber: 0,
-          red: severeAlerts,
-          black: 0,
+          scamEvents: alerts.length,
+          amber: alerts.filter((a) => a.alert_level === 'amber').length,
+          red: alerts.filter((a) => a.alert_level === 'rood').length,
+          black: alerts.filter((a) => a.alert_level === 'zwart').length,
           medsPct,
           familyInteractions: unreadMessages,
           summary: `${severeAlerts} ernstige meldingen. Medicijnen ${medsPct}% bevestigd.`,
         },
-        trustDevices: [
-          { profile_id: elderId, last_seen_at: summary.last_location_event_at ?? null, battery_pct: null, network_type: null, location_permission: null, microphone_permission: null, push_token_ok: null },
-        ],
+        trustDevices: devices.length
+          ? devices.map((d) => ({
+            profile_id: String(d.profile_id ?? elderId),
+            last_seen_at: d.last_seen_at ? String(d.last_seen_at) : null,
+            battery_pct: typeof d.battery_pct === 'number' ? d.battery_pct : null,
+            network_type: d.network_type ? String(d.network_type) : null,
+            location_permission: d.location_permission ? String(d.location_permission) : null,
+            microphone_permission: d.microphone_permission ? String(d.microphone_permission) : null,
+            push_token_ok: null,
+          }))
+          : [{ profile_id: elderId, last_seen_at: summary.last_location_event_at ?? null, battery_pct: null, network_type: null, location_permission: null, microphone_permission: null, push_token_ok: null }],
         trustEvents: [],
-        actionButtons: [
-          { id: 'send-heart', label_nl: 'Stuur een hart', label_en: 'Send a heart', tone: 'primary' },
-          { id: 'send-voice', label_nl: 'Spraakbericht', label_en: 'Voice message', tone: 'secondary' },
-          { id: 'checkin-now', label_nl: 'Vriendelijke check-in', label_en: 'Gentle check-in', tone: 'safe' },
-          { id: 'video-call', label_nl: 'Bel nu (video)', label_en: 'Call now (video)', tone: 'safe' },
-        ],
+        actionButtons: [],
       },
     };
   } catch (error) {
-    return { data: null, error: String((error as Error).message ?? error), accessToken, supabaseUrl };
+    return { data: null, error: String((error as Error).message ?? error), accessToken: session.accessToken, supabaseUrl: session.supabaseUrl };
   }
 }
 
@@ -179,11 +221,11 @@ export default async function DashboardPage() {
       </div>
 
       <DashboardCard title={`Acties voor ${data.elderName}`} subtitle="Twee-weg knoppen — wat u doet, hoort de oudere meteen">
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          {data.actionButtons.map((btn) => (
-            <button key={btn.id} data-action={btn.id} style={actionButtonStyle(btn.tone)}>{btn.label_nl}</button>
-          ))}
-        </div>
+        {supabaseUrl && accessToken ? (
+          <FamilyActions elderId={data.elderId} supabaseUrl={supabaseUrl} accessToken={accessToken} />
+        ) : (
+          <p style={{ fontWeight: 700 }}>Acties vereisen een geauthenticeerde familiesessie.</p>
+        )}
       </DashboardCard>
 
       <TrustSignalPanel devices={data.trustDevices} recentEvents={data.trustEvents} />

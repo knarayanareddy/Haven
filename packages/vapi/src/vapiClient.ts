@@ -12,6 +12,7 @@ export interface VapiConfig {
   locale: 'en-GB' | 'nl-NL';
   elderId: string;
   supabaseUrl: string;
+  bindingToken: string;
 }
 
 export interface VapiCallState {
@@ -112,8 +113,7 @@ export class VapiVoiceService extends EventEmitter {
 
       const assistantOverrides: Record<string, unknown> = {
         metadata: {
-          elder_id: this.config.elderId,
-          locale: this.config.locale,
+          binding_token: this.config.bindingToken,
         },
       };
 

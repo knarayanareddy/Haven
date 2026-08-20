@@ -7,8 +7,6 @@ import { colors, typeScale, touch } from '@haven/ui/src/tokens';
 import { SubTabBar } from '@haven/ui/src/visionComponents';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { havenIcons } from '@haven/ui/src/icons';
-// DEMO: mock messages/stories — messages partially wired to live; stories remain fixture
-import { FAMILY_MESSAGES, LIFE_STORIES } from '@haven/ui/src/mockData';
 import type { ScreenContext } from '../../renderer/ScreenRenderer';
 
 export function renderVisionFamily(ctx: ScreenContext): React.ReactNode {
@@ -19,9 +17,7 @@ function VisionFamilyInner({ ctx }: { ctx: ScreenContext }) {
   const { locale, family, messages: ctxMsgs } = ctx;
   const [activeTab, setActiveTab] = useState('messages');
   const [newMessage, setNewMessage] = useState('');
-  const messages = ctxMsgs.length > 0
-    ? ctxMsgs.map((m) => ({ ...m, fromId: m.from, avatar: m.kind === 'heart' ? '💙' : '👤', content: m.body, type: m.kind, timestamp: new Date(), read: !m.unread }))
-    : FAMILY_MESSAGES;
+  const messages = ctxMsgs.map((m) => ({ ...m, fromId: m.from, avatar: m.kind === 'heart' ? '💙' : '👤', content: m.body, type: m.kind, timestamp: new Date(), read: !m.unread }));
 
   const tabs = [
     { id: 'messages', label: locale === 'nl-NL' ? 'Berichten' : 'Messages', icon: havenIcons.chat },
@@ -149,7 +145,7 @@ function VisionFamilyInner({ ctx }: { ctx: ScreenContext }) {
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel={locale === 'nl-NL' ? 'Nieuw verhaal opnemen' : 'Record new story'}
-            onPress={() => ctx.onPrimaryAction('RECORD_STORY')}
+            onPress={() => ctx.onPrimaryAction('NAV_STEM')}
             style={{ borderRadius: 18, padding: 16, backgroundColor: colors.amberPale, borderWidth: 1, borderColor: colors.amber, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: touch.minimum }}
           >
             <MaterialCommunityIcons name="microphone-outline" size={22} color={colors.ink} />
@@ -158,10 +154,15 @@ function VisionFamilyInner({ ctx }: { ctx: ScreenContext }) {
               {locale === 'nl-NL' ? 'Nieuw verhaal opnemen' : 'Record new story'}
             </Text>
           </TouchableOpacity>
-          {LIFE_STORIES.map((story) => (
+          {(ctx.stories ?? []).length === 0 && (
+            <Text style={{ fontSize: typeScale.caption, color: colors.graphite, fontWeight: '700', fontFamily: 'Nunito-Bold' }}>
+              {locale === 'nl-NL' ? 'Nog geen verhalen. Tik op opnemen om te beginnen.' : 'No stories yet. Tap record to begin.'}
+            </Text>
+          )}
+          {(ctx.stories ?? []).map((story) => (
             <View key={story.id} style={{ borderRadius: 18, padding: 16, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.mist, gap: 6 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={{ fontSize: 24 }}>{story.emoji}</Text>
+                <MaterialCommunityIcons name="book-open-variant" size={22} color={colors.slate} />
                 <Text style={{ fontSize: 18, fontWeight: '900', fontFamily: 'Nunito-Black', color: colors.ink }}>{story.title}</Text>
               </View>
               <Text style={{ fontSize: typeScale.caption, color: colors.pewter, fontWeight: '700', fontFamily: 'Nunito-Bold' }}>{story.date}</Text>

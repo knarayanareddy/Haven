@@ -67,7 +67,8 @@ export async function migrateLocalStorageToIndexedDb(currentCarerId: string): Pr
 
     let migrated = 0;
     for (const item of legacyItems) {
-      const elderId = String(item.payload?.elder_id ?? '00000000-0000-0000-0000-000000000001');
+      const elderId = String(item.payload?.elder_id ?? '');
+      if (!elderId) continue;
       const idemKey = String(item.payload?.idempotency_key ?? item.id ?? crypto.randomUUID());
 
       const offlineRecord: CarerOfflineItem = {
@@ -225,7 +226,8 @@ export async function enqueueOffline(
   action: CarerOfflineItem['action'],
   payload: Record<string, unknown>
 ): Promise<CarerOfflineItem> {
-  const elderId = String(payload.elder_id ?? '00000000-0000-0000-0000-000000000001');
+  const elderId = String(payload.elder_id ?? '');
+  if (!elderId) throw new Error('elder_id is required for offline capture');
   const carerId = String(payload.carer_id ?? 'offline-carer');
   return enqueueOfflineAction(carerId, elderId, action, payload);
 }

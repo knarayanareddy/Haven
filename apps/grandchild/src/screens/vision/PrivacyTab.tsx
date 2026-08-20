@@ -6,12 +6,11 @@ import { colors, semanticColors } from '@haven/ui/src/tokens';
 import { StatusBadge } from '@haven/ui/src/visionComponents';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useAuth } from '../../auth/AuthProvider';
-// DEMO: mock consent settings — fallback when not authenticated
-import { CONSENT_SETTINGS } from '@haven/ui/src/mockData';
 
 interface PrivacyTabProps {
   locale: string;
   elderName: string;
+  elderId?: string;
 }
 
 interface ConsentState {
@@ -20,13 +19,13 @@ interface ConsentState {
   weeklyDigest: boolean;
 }
 
-export function PrivacyTab({ locale, elderName }: PrivacyTabProps) {
+export function PrivacyTab({ locale, elderName, elderId }: PrivacyTabProps) {
   const nl = locale.startsWith('nl');
   const { session } = useAuth();
   const [consent, setConsent] = useState<ConsentState>({
-    medicationView: (CONSENT_SETTINGS as Record<string, boolean>).medicationView ?? true,
-    locationView: (CONSENT_SETTINGS as Record<string, boolean>).locationView ?? true,
-    weeklyDigest: (CONSENT_SETTINGS as Record<string, boolean>).weeklyDigest ?? true,
+    medicationView: false,
+    locationView: false,
+    weeklyDigest: false,
   });
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(!!session);
@@ -35,7 +34,6 @@ export function PrivacyTab({ locale, elderName }: PrivacyTabProps) {
   useEffect(() => {
     if (!session) return;
     const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-    const elderId = process.env.EXPO_PUBLIC_ELDER_ID ?? process.env.EXPO_PUBLIC_FAMILY_MEMBER_ID;
     if (!url || !elderId) return;
 
     setLoading(true);
@@ -58,13 +56,12 @@ export function PrivacyTab({ locale, elderName }: PrivacyTabProps) {
       })
       .catch(() => setFetchError(nl ? 'Toestemmingen laden mislukt.' : 'Failed to load consent settings.'))
       .finally(() => setLoading(false));
-  }, [session]);
+  }, [session, elderId, nl]);
 
   async function toggleConsent(key: keyof ConsentState, value: boolean) {
     setConsent((prev) => ({ ...prev, [key]: value }));
 
     const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-    const elderId = process.env.EXPO_PUBLIC_ELDER_ID ?? process.env.EXPO_PUBLIC_FAMILY_MEMBER_ID;
     if (!session || !url || !elderId) return;
 
     setSaving(true);

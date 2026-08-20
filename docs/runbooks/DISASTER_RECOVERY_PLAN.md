@@ -55,7 +55,7 @@ To non-repudiably prove that backups function correctly before disaster strikes:
 * **Threat & Impact:** Upstash Redis clusters encounter TCP connection deadlocks, depriving high-write Open Banking webhooks (`haven_psd2_ingress_stream`) and public rate limiters (`_shared/ratelimit.ts`) of memory processing isolates.
 * **Execution Step Sequence:**
   1. **Confirm Unlogged Scratch DB Fallback:** Verify that `fn-banking-ingress-buffer` automatically caught the Upstash REST network throw and flawlessly repointed financial wire batch inserts to our un-indexed `UNLOGGED` PostgreSQL scratch table `psd2_webhook_ingress_buffer` (`0%` WAL disk I/O saturation).
-  2. **Assert Local In-Memory Rate Limit Activation:** Verify that `_shared/ratelimit.ts` instantly switched its internal runtime evaluation variable `useSupabaseRL = false` to evaluate sliding-window quota buckets entirely inside V8 V8 `Map` structures.
+  2. **Assert Local In-Memory Rate Limit Activation (DR only):** Production and staging fail closed (HTTP 503) if `ratelimit_check` is unavailable. Only set `HAVEN_RATELIMIT_BACKEND=memory` to force isolate-local `Map` buckets during an explicit DR window.
   3. **Drain Re-Ingested Postgres Buffers:** When Upstash Redis stream capability completes recovery, execute `fn-banking-stream-consumer` to bulk drain our `UNLOGGED` DB scratch rows into `webhook_receipts`, strictly matching duplicate unique payloads against `UNIQUE(integration_key, body_hash)`.
 
 ### Runbook D: OpenAI / ElevenLabs Outage (Voice Pipeline Degraded)

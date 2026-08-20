@@ -34,6 +34,58 @@ export interface ElderProfile {
   safeZoneLabel?: string;
   highContrast?: boolean;
   fontSizeMultiplier?: number;
+  medicalSummary?: string;
+  huisartsName?: string;
+  huisartsPhone?: string;
+  allergies?: string[];
+  nightModeActive?: boolean;
+  nightModeStart?: string;
+  nightModeEnd?: string;
+  insideSafeZone?: boolean;
+  safeZoneRadiusM?: number;
+}
+
+export interface ConsentState {
+  medicationView: boolean;
+  locationView: boolean;
+  companionMemory: boolean;
+  buurtIdentity: boolean;
+  weeklyDigest: boolean;
+  voiceRecording: boolean;
+}
+
+export interface StoryRow {
+  id: string;
+  title: string;
+  content: string;
+  date: string;
+}
+
+export interface VitalRow {
+  label: string;
+  value: string;
+  unit: string;
+  status: 'normal' | 'low' | 'high';
+}
+
+export interface DeviceHealthRow {
+  lastSeenAt: string | null;
+  batteryPct: number | null;
+  networkType: string | null;
+}
+
+export interface BuurtMatchRow {
+  id: string;
+  alias: string;
+  interests: string[];
+  nearbyCount: number;
+}
+
+export interface CompanionMemoryRow {
+  id: string;
+  query: string;
+  response: string;
+  timestamp: Date;
 }
 
 export interface FamilyMember {
@@ -122,6 +174,15 @@ export interface ScreenContext {
     video_call_session_id?: string;
     is_test?: boolean;
   } | null;
+  consent?: ConsentState;
+  stories?: StoryRow[];
+  vitals?: VitalRow[];
+  deviceHealth?: DeviceHealthRow;
+  buurtMatches?: BuurtMatchRow[];
+  buurtEvents?: Array<{ id: string; title: string; date: string; location: string; description?: string }>;
+  companionMemories?: CompanionMemoryRow[];
+  familiarVoiceReady?: boolean;
+  pendingConfirmationId?: string | null;
 }
 
 function t(locale: Locale, key: string) {

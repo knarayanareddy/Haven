@@ -5,8 +5,6 @@ import { colors, typeScale, touch } from '@haven/ui/src/tokens';
 import { SubTabBar, StatusBadge } from '@haven/ui/src/visionComponents';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { havenIcons } from '@haven/ui/src/icons';
-// DEMO: mock safe zone/elder — acceptable fixture (live geofencing needs location permissions)
-import { SAFE_ZONE, ELDER } from '@haven/ui/src/mockData';
 import type { ScreenContext } from '../../renderer/ScreenRenderer';
 
 export function renderVisionKompas(ctx: ScreenContext): React.ReactNode {
@@ -31,8 +29,8 @@ function VisionKompasInner({ ctx }: { ctx: ScreenContext }) {
         <View style={{ gap: 14 }}>
           {/* Safe zone status */}
           <StatusBadge
-            status={SAFE_ZONE.currentlyInside ? 'green' : 'red'}
-            label={SAFE_ZONE.currentlyInside
+            status={profile.insideSafeZone !== false ? 'green' : 'red'}
+            label={profile.insideSafeZone !== false
               ? (locale === 'nl-NL' ? 'Binnen veilige zone' : 'Inside safe zone')
               : (locale === 'nl-NL' ? 'Buiten veilige zone' : 'Outside safe zone')}
           />
@@ -47,7 +45,7 @@ function VisionKompasInner({ ctx }: { ctx: ScreenContext }) {
             </View>
             <Text style={{ fontSize: typeScale.caption, fontWeight: '800', fontFamily: 'Nunito-Bold', color: colors.sage, marginTop: 8 }}>
 
-              {profile.safeZoneLabel ?? 'Thuis'} · {SAFE_ZONE.radius}m
+              {profile.safeZoneLabel ?? (locale === 'nl-NL' ? 'Thuis' : 'Home')} · {profile.safeZoneRadiusM ?? 500}m
             </Text>
           </View>
 
@@ -67,11 +65,11 @@ function VisionKompasInner({ ctx }: { ctx: ScreenContext }) {
             </Text>
             <View style={{ gap: 8 }}>
               {[
-                { label: locale === 'nl-NL' ? 'Naam' : 'Name', value: ELDER.name },
-                { label: locale === 'nl-NL' ? 'Leeftijd' : 'Age', value: `${ELDER.age}` },
-                { label: locale === 'nl-NL' ? 'Adres' : 'Address', value: ELDER.address },
-                { label: locale === 'nl-NL' ? 'Medicijnen' : 'Medications', value: 'Metformin, Lisinopril, Atorvastatin, Aspirin' },
-                { label: locale === 'nl-NL' ? 'Contact' : 'Emergency contact', value: primary?.name ?? 'Sarah van den Berg' },
+                { label: locale === 'nl-NL' ? 'Naam' : 'Name', value: profile.preferredName },
+                { label: locale === 'nl-NL' ? 'Samenvatting' : 'Summary', value: profile.medicalSummary || (locale === 'nl-NL' ? 'Nog niet ingevuld' : 'Not set yet') },
+                { label: locale === 'nl-NL' ? 'Huisarts' : 'GP', value: profile.huisartsName || (locale === 'nl-NL' ? 'Niet ingesteld' : 'Not set') },
+                { label: locale === 'nl-NL' ? 'Allergieën' : 'Allergies', value: (profile.allergies ?? []).join(', ') || (locale === 'nl-NL' ? 'Geen bekend' : 'None recorded') },
+                { label: locale === 'nl-NL' ? 'Contact' : 'Emergency contact', value: primary?.name ?? (locale === 'nl-NL' ? 'Nog geen primair contact' : 'No primary contact') },
               ].map((item) => (
                 <View key={item.label} style={{ flexDirection: 'row', gap: 8 }}>
                   <Text style={{ fontSize: typeScale.caption, fontWeight: '900', fontFamily: 'Nunito-Black', color: colors.ink, width: 100 }}>{item.label}:</Text>
@@ -118,14 +116,14 @@ function VisionKompasInner({ ctx }: { ctx: ScreenContext }) {
 
                 {locale === 'nl-NL' ? 'Stilte van' : 'Quiet from'}
               </Text>
-              <Text style={{ fontSize: 18, fontWeight: '900', fontFamily: 'Nunito-Black', color: '#fff' }}>{SAFE_ZONE.nightMode.quietFrom}</Text>
+              <Text style={{ fontSize: 18, fontWeight: '900', fontFamily: 'Nunito-Black', color: '#fff' }}>{profile.nightModeStart ?? '22:00'}</Text>
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={{ fontSize: typeScale.caption, fontWeight: '700', fontFamily: 'Nunito-Bold', color: 'rgba(255,255,255,0.7)' }}>
 
                 {locale === 'nl-NL' ? 'Stilte tot' : 'Quiet until'}
               </Text>
-              <Text style={{ fontSize: 18, fontWeight: '900', fontFamily: 'Nunito-Black', color: '#fff' }}>{SAFE_ZONE.nightMode.quietUntil}</Text>
+              <Text style={{ fontSize: 18, fontWeight: '900', fontFamily: 'Nunito-Black', color: '#fff' }}>{profile.nightModeEnd ?? '08:00'}</Text>
             </View>
             <Text style={{ fontSize: typeScale.caption, color: 'rgba(255,255,255,0.5)', fontWeight: '600', fontFamily: 'Nunito-SemiBold' }}>
 
@@ -134,7 +132,7 @@ function VisionKompasInner({ ctx }: { ctx: ScreenContext }) {
           </View>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel={SAFE_ZONE.nightMode.enabled ? (locale === 'nl-NL' ? 'Nachtmodus uitschakelen' : 'Disable night mode') : (locale === 'nl-NL' ? 'Nachtmodus inschakelen' : 'Enable night mode')}
+            accessibilityLabel={profile.nightModeActive ? (locale === 'nl-NL' ? 'Nachtmodus uitschakelen' : 'Disable night mode') : (locale === 'nl-NL' ? 'Nachtmodus inschakelen' : 'Enable night mode')}
             onPress={() => ctx.onPrimaryAction('TOGGLE_NIGHT')}
             style={{ backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.mist, borderRadius: 16, paddingVertical: 14, alignItems: 'center', minHeight: touch.minimum }}
           >

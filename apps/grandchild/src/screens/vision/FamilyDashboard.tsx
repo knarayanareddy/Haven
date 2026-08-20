@@ -6,9 +6,7 @@ import { colors, semanticColors } from '@haven/ui/src/tokens';
 import { LanguageToggle } from '@haven/i18n';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { havenIcons, havenNavIcons } from '@haven/ui/src/icons';
-// DEMO: mock daily status — wire to live daily_checkins table when authenticated
-import { DAILY_STATUS } from '@haven/ui/src/mockData';
-import { useAuth } from '../../auth/AuthProvider';
+import { useLinkedElder } from '../../hooks/useLinkedElder';
 import { OverviewTab } from './OverviewTab';
 import { MedicationsTab } from './MedicationsTab';
 import { AlertsTab } from './AlertsTab';
@@ -39,17 +37,16 @@ export function FamilyDashboard({ locale = 'nl-NL' }: FamilyDashboardProps) {
   const nl = locale.startsWith('nl');
   const TABS = getTabs(nl);
   const [activeTab, setActiveTab] = useState<TabId>('overview');
-  const elderName = 'Margaret';
-  const familyName = 'Sarah';
-  const statusDot = STATUS_DOT[DAILY_STATUS.status as keyof typeof STATUS_DOT] ?? STATUS_DOT.green;
-  const { supabase, session } = useAuth();
+  const { elder, familyName, session } = useLinkedElder();
+  const elderName = elder?.name ?? (nl ? 'Oudere' : 'Elder');
+  const statusDot = STATUS_DOT.green;
 
   async function handleSendAction(action: string) {
     // Use authenticated session (preferred) or fall back to env vars
     const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
     const accessToken = session?.access_token ?? process.env.EXPO_PUBLIC_FAMILY_ACCESS_TOKEN;
     let familyMemberId = process.env.EXPO_PUBLIC_FAMILY_MEMBER_ID;
-    const configuredElderId = process.env.EXPO_PUBLIC_ELDER_ID ?? '00000000-0000-0000-0000-000000000001';
+    const configuredElderId = elder?.id;
 
     // Extract user ID from session JWT if available
     if (session?.access_token && !familyMemberId) {
@@ -59,7 +56,7 @@ export function FamilyDashboard({ locale = 'nl-NL' }: FamilyDashboardProps) {
       } catch { /* skip */ }
     }
 
-    if (!supabaseUrl || !accessToken || !familyMemberId) {
+    if (!supabaseUrl || !accessToken || !familyMemberId || !configuredElderId) {
       Alert.alert('HAVEN', nl
         ? 'Log eerst in om berichten te versturen.'
         : 'Please log in to send messages.');
@@ -135,16 +132,16 @@ export function FamilyDashboard({ locale = 'nl-NL' }: FamilyDashboardProps) {
           <View style={{
             flexDirection: 'row', alignItems: 'center', gap: 6,
             paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20,
-            backgroundColor: DAILY_STATUS.status === 'green' ? semanticColors.successBg : DAILY_STATUS.status === 'amber' ? semanticColors.warningBg : semanticColors.dangerBg,
+            backgroundColor: semanticColors.successBg,
             borderWidth: 1,
-            borderColor: DAILY_STATUS.status === 'green' ? semanticColors.successBorder : DAILY_STATUS.status === 'amber' ? semanticColors.warningBorder : semanticColors.dangerBorder,
+            borderColor: semanticColors.successBorder,
           }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: statusDot }} />
             <Text style={{
               fontSize: 13, fontWeight: '800', fontFamily: 'Nunito-Bold',
-              color: DAILY_STATUS.status === 'green' ? semanticColors.successText : DAILY_STATUS.status === 'amber' ? semanticColors.warningText : semanticColors.dangerText,
+              color: semanticColors.successText,
             }}>
-              {DAILY_STATUS.status === 'green' ? (nl ? 'Alles goed' : 'All well') : DAILY_STATUS.status === 'amber' ? (nl ? 'Aandacht' : 'Attention') : (nl ? 'Actie nodig' : 'Action needed')}
+              {nl ? 'Live' : 'Live'}
             </Text>
           </View>
         </View>

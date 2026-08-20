@@ -3,8 +3,6 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { colors, typeScale } from '@haven/ui/src/tokens';
 import { StatusBadge } from '@haven/ui/src/visionComponents';
-// DEMO: mock care visits — acceptable visual fixture for hackathon
-import { CARE_VISITS } from '@haven/ui/src/mockData';
 import type { ScreenContext } from '../../renderer/ScreenRenderer';
 
 export function renderVisionWacht(ctx: ScreenContext): React.ReactNode {
@@ -24,8 +22,9 @@ export function renderVisionWacht(ctx: ScreenContext): React.ReactNode {
           <StatusBadge status="green" label={locale === 'nl-NL' ? 'Bevestigd' : 'Confirmed'} />
         </View>
         <Text style={{ fontSize: typeScale.caption, color: colors.graphite, fontWeight: '700', fontFamily: 'Nunito-Bold' }}>
-
-          {locale === 'nl-NL' ? 'Morgen 09:00 — Verpleegkundige Eva Jansen' : 'Tomorrow 09:00 — Nurse Eva Jansen'}
+          {visits[0]
+            ? `${visits[0].carer} · ${visits[0].date}`
+            : (locale === 'nl-NL' ? 'Nog geen zorgbezoeken gepland.' : 'No care visits scheduled yet.')}
         </Text>
       </View>
 

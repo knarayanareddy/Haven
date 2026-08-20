@@ -1,9 +1,7 @@
 // ─── Vision Carer: MAR-light Tab ───
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { colors, semanticColors } from '@haven/ui/src/tokens';
-// DEMO: mock MAR data — should use live medication_reminders when carer is authenticated
-import { MEDICATIONS, CARE_VISITS } from '@haven/ui/src/mockData';
 import { useAuth } from '../../auth/AuthProvider';
 import { enqueueOffline } from '../../services/offlineQueue';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -21,6 +19,40 @@ export function MARTab({ locale }: { locale: string }) {
 
   const TIME_OPTIONS = ['06:00', '08:00', '10:00', '12:00', '14:00', '18:00', '20:00', '22:00'];
 
+  useEffect(() => {
+    if (!session || !elderId) return;
+    const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+    if (!url) return;
+    const headers = {
+      authorization: `Bearer ${session.access_token}`,
+      apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? session.access_token,
+    };
+    const today = new Date().toISOString().slice(0, 10);
+    fetch(`${url}/rest/v1/medications?elder_id=eq.${elderId}&is_active=eq.true&select=id,name_nl,dose_description_nl`, { headers })
+      .then((r) => r.json())
+      .then((rows) => {
+        if (!Array.isArray(rows)) return;
+        setLiveMeds(rows.map((r: Record<string, unknown>, i: number) => ({
+          id: String(r.id),
+          name: String(r.name_nl ?? ''),
+          dose: String(r.dose_description_nl ?? ''),
+          color: ['#3B82F6', '#EF4444', '#10B981', '#F59E0B'][i % 4],
+        })));
+      })
+      .catch(() => undefined);
+    fetch(`${url}/rest/v1/medication_reminders?elder_id=eq.${elderId}&scheduled_time=gte.${today}T00:00:00&select=status,scheduled_time,medication_id&order=scheduled_time.desc&limit=8`, { headers })
+      .then((r) => r.json())
+      .then((rows) => {
+        if (!Array.isArray(rows)) return;
+        setPreviousEntries(rows.map((r: Record<string, unknown>) => ({
+          medication: String(r.medication_id ?? ''),
+          time: r.scheduled_time ? new Date(String(r.scheduled_time)).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '',
+          status: String(r.status ?? ''),
+        })));
+      })
+      .catch(() => undefined);
+  }, [session, elderId]);
+
   const statusOptions: Array<{ value: MARStatus; label: string; color: string; bg: string }> = [
     { value: 'given', label: nl ? 'Gegeven' : 'Given', color: semanticColors.successText, bg: semanticColors.successBg },
     { value: 'refused', label: nl ? 'Geweigerd' : 'Refused', color: semanticColors.warningText, bg: semanticColors.warningBg },
@@ -32,9 +64,12 @@ export function MARTab({ locale }: { locale: string }) {
       Alert.alert('HAVEN', nl ? 'Selecteer een medicijn' : 'Select a medication');
       return;
     }
-    const elderId = process.env.EXPO_PUBLIC_CARER_ELDER_IDS?.split(',')[0] ?? '00000000-0000-0000-0000-000000000001';
+    if (!elderId) {
+      Alert.alert('HAVEN', nl ? 'Geen cliënt toegewezen.' : 'No client assigned.');
+      return;
+    }
     const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-    const med = MEDICATIONS.find((m) => m.id === selectedMed);
+    const med = liveMeds.find((m) => m.id === selectedMed);
 
     const payload = {
       elder_id: elderId,
@@ -95,8 +130,6 @@ export function MARTab({ locale }: { locale: string }) {
     }
   }
 
-  const previousEntries = CARE_VISITS[0]?.marEntries ?? [];
-
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.linen }} contentContainerStyle={{ padding: 16, gap: 12 }}>
       {/* Info banner */}
@@ -117,7 +150,7 @@ export function MARTab({ locale }: { locale: string }) {
       {/* Medication selector */}
       <View style={{ gap: 6 }}>
         <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: 'Nunito-Bold', color: colors.ink }}>{nl ? 'Medicijn' : 'Medication'}</Text>
-        {MEDICATIONS.map((med) => (
+        {liveMeds.map((med) => (
           <TouchableOpacity
             key={med.id}
             onPress={() => setSelectedMed(med.id)}

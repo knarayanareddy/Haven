@@ -11,7 +11,7 @@
     "@haven/contracts": "workspace:*",
     "@haven/i18n": "workspace:*",
     "@haven/ui": "workspace:*",
-    "@supabase/supabase-js": "2.108.1",
+    "@supabase/supabase-js": "2.121.0",
     "@expo-google-fonts/nunito": "^0.4.2",
     "expo": "~56.0.12",
     "expo-audio": "~56.0.12",
@@ -20,8 +20,8 @@
     "expo-linear-gradient": "~56.0.4",
     "expo-splash-screen": "~56.0.10",
     "expo-secure-store": "56.0.4",
-    "react": "19.2.3",
-    "react-native": "0.85.3",
-    "react-native-safe-area-context": "~5.7.0"
+    "react": "19.3.1",
+    "react-native": "0.89.1",
+    "react-native-safe-area-context": "~5.11.1"
   }
 }

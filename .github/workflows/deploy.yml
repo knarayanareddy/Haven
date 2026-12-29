@@ -243,7 +243,7 @@ jobs:
 
       - name: 3) Notify Team in Slack / Teams (Successful General Availability)
         if: ${{ env.SLACK_PROD_WEBHOOK_URL != '' }}
-        uses: slackapi/slack-github-action@e28cf165c92ffef168d23c5c9000cffc8a25e117 # v1.24.0
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
           payload: |
             {
@@ -288,7 +288,7 @@ jobs:
     steps:
       - name: 6) Block Deployment + Notify Team
         if: ${{ env.SLACK_PROD_WEBHOOK_URL != '' }}
-        uses: slackapi/slack-github-action@e28cf165c92ffef168d23c5c9000cffc8a25e117 # v1.24.0
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
           payload: |
             {

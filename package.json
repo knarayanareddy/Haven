@@ -113,6 +113,6 @@
   },
   "dependencies": {
     "@expo-google-fonts/nunito": "^0.4.2",
-    "unimodules-app-loader": "56.0.1"
+    "unimodules-app-loader": "58.0.2"
   }
 }

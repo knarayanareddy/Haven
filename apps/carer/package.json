@@ -20,7 +20,7 @@
     "@supabase/supabase-js": "2.108.1",
     "@expo-google-fonts/nunito": "^0.4.2",
     "expo": "~56.0.12",
-    "expo-font": "~56.0.7",
+    "expo-font": "~58.0.12",
     "expo-linear-gradient": "~56.0.4",
     "expo-local-authentication": "~56.0.4",
     "expo-splash-screen": "~56.0.10",
